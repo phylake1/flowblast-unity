@@ -340,6 +340,52 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1055846536
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1055846538}
+  - component: {fileID: 1055846537}
+  m_Layer: 0
+  m_Name: HUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1055846537
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1055846536}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 736a7ff112af043ef80518e2a4443e98, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FlowBlast.Game::FlowBlast.Game.DebugHud
+  textColor: {r: 0.92, g: 0.94, b: 0.97, a: 1}
+  accentColor: {r: 0.65, g: 0.85, b: 1, a: 1}
+--- !u!4 &1055846538
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1055846536}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 4.33438, y: 1.08213, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1074593156
 GameObject:
   m_ObjectHideFlags: 0
@@ -369,6 +415,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2d722989b292840fca8dcf5c86bda4e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FlowBlast.Game::FlowBlast.Game.GameBootstrap
+  mainCamera: {fileID: 0}
+  boardView: {fileID: 1149303525}
+  boardInput: {fileID: 1149303524}
+  hud: {fileID: 1055846537}
+  startWithTutorial: 0
+  nextRoundDelay: 0.35
+  useFixedSeed: 0
+  fixedSeed: 1
 --- !u!4 &1074593158
 Transform:
   m_ObjectHideFlags: 0
@@ -384,6 +438,78 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1149303523
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1149303526}
+  - component: {fileID: 1149303525}
+  - component: {fileID: 1149303524}
+  m_Layer: 0
+  m_Name: Board
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1149303524
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1149303523}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d95c21e2f66014239a8b77c4cd07e8d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FlowBlast.Game::FlowBlast.Game.BoardInput
+--- !u!114 &1149303525
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1149303523}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88e712c62f64a4921a5170931d3d5782, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FlowBlast.Game::FlowBlast.Game.BoardView
+  cellSize: 1
+  cellGap: 0.1
+  screenMargin: 0.4
+  hudSpace: 2
+  backgroundColor: {r: 0.09, g: 0.1, b: 0.13, a: 1}
+  boardColor: {r: 0.14, g: 0.15, b: 0.19, a: 1}
+  emptyColor: {r: 0.21, g: 0.23, b: 0.28, a: 1}
+  blockColor: {r: 0.36, g: 0.78, b: 0.45, a: 1}
+  rockColor: {r: 0.48, g: 0.43, b: 0.39, a: 1}
+  pathColor: {r: 0.33, g: 0.66, b: 0.98, a: 1}
+  pathHeadColor: {r: 0.65, g: 0.85, b: 1, a: 1}
+  flashColor: {r: 1, g: 1, b: 1, a: 1}
+  clearDuration: 0.3
+  popInDuration: 0.2
+  popInStagger: 0.015
+--- !u!4 &1149303526
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1149303523}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -391,3 +517,5 @@ SceneRoots:
   - {fileID: 519420032}
   - {fileID: 619394802}
   - {fileID: 1074593158}
+  - {fileID: 1149303526}
+  - {fileID: 1055846538}

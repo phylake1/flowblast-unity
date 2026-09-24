@@ -2,7 +2,8 @@
     "name": "FlowBlast.Game",
     "rootNamespace": "FlowBlast.Game",
     "references": [
-        "FlowBlast.Core"
+        "FlowBlast.Core",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

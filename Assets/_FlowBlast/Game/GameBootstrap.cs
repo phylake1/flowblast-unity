@@ -1,20 +1,128 @@
+using System.Collections;
 using FlowBlast.Core;
 using UnityEngine;
 
 namespace FlowBlast.Game
 {
     /// <summary>
-    /// Oyunun baslangic noktasi. Sahnede tek bir nesneye takilir ve oyunu kurar.
-    /// Simdilik sadece Core'un Unity tarafindan kullanilabildigini dogruluyor.
+    /// Oyunun baslangic noktasi (composition root). Sahnede tek bir nesnede durur;
+    /// oturumu olusturur, tahta, girdi ve arayuzu birbirine baglar ve tur gecislerini yonetir.
     /// </summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
-        private Board _board;
+        [Header("Sahne baglantilari")]
+        [Tooltip("Bos birakilirsa sahnedeki Main Camera kullanilir.")]
+        [SerializeField] private Camera mainCamera;
+        [SerializeField] private BoardView boardView;
+        [SerializeField] private BoardInput boardInput;
+        [SerializeField] private DebugHud hud;
 
-        private void Awake()
+        [Header("Oyun")]
+        [SerializeField] private bool startWithTutorial;
+        [Tooltip("Tur tamamlaninca yeni tura gecmeden once beklenen sure (saniye).")]
+        [SerializeField, Min(0f)] private float nextRoundDelay = 0.35f;
+
+        [Header("Test")]
+        [Tooltip("Acikken oyun hep ayni seed ile baslar; bir hatayi tekrar oynatmak icin.")]
+        [SerializeField] private bool useFixedSeed;
+        [SerializeField] private uint fixedSeed = 1;
+
+        private GameSession _session;
+        private bool _transitioning;
+
+        public GameSession Session => _session;
+
+        private void Start()
         {
-            _board = new Board();
-            Debug.Log($"[FlowBlast] Tahta olusturuldu: {_board.Width}x{_board.Height}, bos hucre: {_board.Count(CellType.Empty)}");
+            if (!ValidateReferences())
+            {
+                enabled = false;
+                return;
+            }
+
+            Application.targetFrameRate = 60;
+
+            _session = new GameSession(new GameConfig(), new PlayerPrefsScoreStorage(),
+                useFixedSeed ? fixedSeed : (uint?)null);
+
+            boardView.Bind(_session, mainCamera);
+            boardInput.Bind(_session, boardView, CanDraw);
+            hud.Bind(_session, this);
+
+            boardView.ClearFinished += OnClearFinished;
+            boardInput.PressStarted += OnPressStarted;
+
+            NewGame(startWithTutorial);
+        }
+
+        private void OnDestroy()
+        {
+            if (boardView != null)
+                boardView.ClearFinished -= OnClearFinished;
+            if (boardInput != null)
+                boardInput.PressStarted -= OnPressStarted;
+        }
+
+        public void NewGame(bool tutorial)
+        {
+            StopAllCoroutines();
+            _transitioning = false;
+            _session.StartNewGame(tutorial);
+            Debug.Log($"[FlowBlast] Yeni oyun basladi. seed: {_session.CurrentSeed}");
+        }
+
+        private bool CanDraw()
+        {
+            return !_transitioning && !boardView.IsBusy;
+        }
+
+        private void OnPressStarted()
+        {
+            if (_session.IsOver && CanDraw())
+                NewGame(false);
+        }
+
+        private void OnClearFinished(ReleaseResult result)
+        {
+            if (result.RoundComplete && !result.GameOver)
+                StartCoroutine(NextRoundAfterDelay());
+        }
+
+        private IEnumerator NextRoundAfterDelay()
+        {
+            _transitioning = true;
+            yield return new WaitForSeconds(nextRoundDelay);
+            _transitioning = false;
+            _session.StartNextRound();
+        }
+
+        private bool ValidateReferences()
+        {
+            if (mainCamera == null)
+                mainCamera = Camera.main;
+
+            bool ok = true;
+            if (mainCamera == null)
+            {
+                Debug.LogError("[FlowBlast] Kamera bulunamadi. Sahnede 'MainCamera' etiketli bir kamera olmali.", this);
+                ok = false;
+            }
+            if (boardView == null)
+            {
+                Debug.LogError("[FlowBlast] GameBootstrap: 'Board View' alani bos. Inspector'dan Board nesnesini surukle.", this);
+                ok = false;
+            }
+            if (boardInput == null)
+            {
+                Debug.LogError("[FlowBlast] GameBootstrap: 'Board Input' alani bos. Inspector'dan Board nesnesini surukle.", this);
+                ok = false;
+            }
+            if (hud == null)
+            {
+                Debug.LogError("[FlowBlast] GameBootstrap: 'Hud' alani bos. Inspector'dan HUD nesnesini surukle.", this);
+                ok = false;
+            }
+            return ok;
         }
     }
 }
