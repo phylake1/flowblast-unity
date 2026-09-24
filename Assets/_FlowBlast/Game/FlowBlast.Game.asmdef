@@ -1,0 +1,16 @@
+{
+    "name": "FlowBlast.Game",
+    "rootNamespace": "FlowBlast.Game",
+    "references": [
+        "FlowBlast.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
