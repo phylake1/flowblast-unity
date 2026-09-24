@@ -1,0 +1,60 @@
+# ===== Unity: her makinede yeniden olusan klasorler =====
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Bb]uild[Ii]OS/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Asset Store araclari
+/[Aa]ssets/[Aa]ssetStoreTools*
+
+# Addressables build ciktisi
+/[Aa]ssets/[Ss]treamingAssets/aa.meta
+/[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# ===== IDE tarafindan uretilen dosyalar =====
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+.vs/
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.consulo/
+ExportedObj/
+.gradle/
+
+# ===== Build ve cokme ciktilari =====
+sysinfo.txt
+mono_crash.*
+*.apk
+*.aab
+*.app
+*.ipa
+*.unitypackage
+*.unitypackage.meta
+crashlytics-build.properties
+
+# ===== macOS =====
+.DS_Store
