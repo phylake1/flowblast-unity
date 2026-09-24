@@ -4,7 +4,7 @@ namespace FlowBlast.Core
 {
     /// <summary>
     /// Oyun tahtasi: genislik x yukseklik boyutunda hucre izgarasi.
-    /// Sadece veriyi tutar; oyun kurallari (patlama, hak vb.) ayri siniflarda olacak.
+    /// Sadece veriyi tutar; oyun kurallari (cizgi, patlama, hak) ayri siniflarda.
     /// Koordinatlar: x = sutun (soldan saga), y = satir (yukaridan asagi), ikisi de 0'dan baslar.
     /// </summary>
     public sealed class Board
@@ -35,9 +35,19 @@ namespace FlowBlast.Core
             return x >= 0 && x < Width && y >= 0 && y < Height;
         }
 
+        public bool IsInside(CellPos pos)
+        {
+            return IsInside(pos.X, pos.Y);
+        }
+
         public CellType Get(int x, int y)
         {
             return _cells[IndexOf(x, y)];
+        }
+
+        public CellType Get(CellPos pos)
+        {
+            return Get(pos.X, pos.Y);
         }
 
         public void Set(int x, int y, CellType type)
@@ -45,9 +55,19 @@ namespace FlowBlast.Core
             _cells[IndexOf(x, y)] = type;
         }
 
+        public void Set(CellPos pos, CellType type)
+        {
+            Set(pos.X, pos.Y, type);
+        }
+
         public bool IsEmpty(int x, int y)
         {
             return Get(x, y) == CellType.Empty;
+        }
+
+        public bool IsEmpty(CellPos pos)
+        {
+            return IsEmpty(pos.X, pos.Y);
         }
 
         /// <summary>Tahtada verilen tipte kac hucre oldugunu sayar.</summary>
@@ -60,6 +80,34 @@ namespace FlowBlast.Core
                     count++;
             }
             return count;
+        }
+
+        /// <summary>Satirda hic bos hucre yoksa true.</summary>
+        public bool IsRowFull(int y)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                if (IsEmpty(x, y))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>Sutunda hic bos hucre yoksa true.</summary>
+        public bool IsColumnFull(int x)
+        {
+            for (int y = 0; y < Height; y++)
+            {
+                if (IsEmpty(x, y))
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>Hucrenin duz dizideki sirasi (y * Width + x).</summary>
+        public int IndexOf(CellPos pos)
+        {
+            return IndexOf(pos.X, pos.Y);
         }
 
         /// <summary>Tum hucreleri bosaltir.</summary>

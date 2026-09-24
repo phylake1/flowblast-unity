@@ -42,12 +42,11 @@ namespace FlowBlast.Core.Tests
             var board = new Board();
 
             board.Set(2, 3, CellType.Block);
-            board.Set(5, 5, CellType.Rock);
-            board.Set(0, 0, CellType.Line);
+            board.Set(new CellPos(5, 5), CellType.Rock);
 
             Assert.AreEqual(CellType.Block, board.Get(2, 3));
+            Assert.AreEqual(CellType.Block, board.Get(new CellPos(2, 3)));
             Assert.AreEqual(CellType.Rock, board.Get(5, 5));
-            Assert.AreEqual(CellType.Line, board.Get(0, 0));
             Assert.IsTrue(board.IsEmpty(1, 1));
         }
 
@@ -75,6 +74,7 @@ namespace FlowBlast.Core.Tests
             var board = new Board();
 
             Assert.AreEqual(expected, board.IsInside(x, y));
+            Assert.AreEqual(expected, board.IsInside(new CellPos(x, y)));
         }
 
         [Test]
@@ -87,12 +87,23 @@ namespace FlowBlast.Core.Tests
         }
 
         [Test]
+        public void IsRowFull_And_IsColumnFull_IgnoreCellType()
+        {
+            var board = new Board();
+            for (int x = 0; x < 6; x++)
+                board.Set(x, 2, x % 2 == 0 ? CellType.Block : CellType.Rock);
+
+            Assert.IsTrue(board.IsRowFull(2));
+            Assert.IsFalse(board.IsRowFull(1));
+            Assert.IsFalse(board.IsColumnFull(0));
+        }
+
+        [Test]
         public void Clear_ResetsAllCellsToEmpty()
         {
             var board = new Board();
             board.Set(0, 0, CellType.Block);
             board.Set(1, 1, CellType.Rock);
-            board.Set(2, 2, CellType.Line);
 
             board.Clear();
 
