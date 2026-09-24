@@ -1,0 +1,210 @@
+using System;
+using System.Collections.Generic;
+
+namespace FlowBlast.Core
+{
+    /// <summary>
+    /// Bir oyun oturumu: tum kurallari bir araya getirir. Prototipteki controller.ts'in karsiligi.
+    /// Gorsel katman sadece bu sinifla konusur:
+    ///  - Girdi: StartNewGame, MoveTo (parmak hareketi), Release (parmak kalkti), StartNextRound.
+    ///  - Cikti: olaylar (Updated, RoundStarted, Released, GameEnded) ve okunabilir durum.
+    /// Tur gecisini otomatik yapmaz: gorsel katman patlama animasyonlari bitince StartNextRound cagirir.
+    /// </summary>
+    public sealed class GameSession
+    {
+        private readonly IScoreStorage _storage;
+        private readonly DrawPath _path = new DrawPath();
+        private uint? _pendingSeed;
+        private RoundGenerator _generator;
+
+        /// <summary>Durum degisti; ekran yeniden cizilmeli.</summary>
+        public event Action Updated;
+
+        /// <summary>Yeni tur basladi (bloklar yerlesti).</summary>
+        public event Action RoundStarted;
+
+        /// <summary>Parmak birakildi ve cizgi cozumlendi.</summary>
+        public event Action<ReleaseResult> Released;
+
+        /// <summary>Hak bitti, oyun sona erdi.</summary>
+        public event Action GameEnded;
+
+        public GameConfig Config { get; }
+        public GameState State { get; private set; }
+        public RoundPlan Plan { get; private set; }
+        public RoundKind Kind { get; private set; }
+
+        /// <summary>Su an cizilmekte olan yol.</summary>
+        public IReadOnlyList<CellPos> CurrentPath => _path.Cells;
+
+        /// <summary>Bu oyunun seed'i. Ayni seed ile baslayan oyun ayni turlari uretir (bug tekrari, gunluk challenge).</summary>
+        public uint CurrentSeed { get; private set; }
+
+        public int Best { get; private set; }
+        public int Last { get; private set; }
+        public bool NewBest { get; private set; }
+        public bool TutorialActive { get; private set; }
+
+        /// <summary>Son tur gecisinde tavana takilip puana cevrilen hak.</summary>
+        public int LastExcess { get; private set; }
+
+        public bool IsOver => State != null && State.IsOver;
+
+        /// <param name="seed">Verilirse ilk oyun bu seed ile baslar; verilmezse her oyun rastgele seed alir.</param>
+        public GameSession(GameConfig config = null, IScoreStorage storage = null, uint? seed = null)
+        {
+            Config = config ?? new GameConfig();
+            _storage = storage ?? new InMemoryScoreStorage();
+            _pendingSeed = seed;
+            Best = _storage.LoadBest();
+            Last = _storage.LoadLast();
+        }
+
+        /// <summary>Yeni oyun baslatir. Tutorial acikken ilk tur elle hazirlanmis egitim turudur.</summary>
+        public void StartNewGame(bool tutorial = false, uint? seed = null)
+        {
+            CurrentSeed = seed ?? _pendingSeed ?? CreateRandomSeed();
+            _pendingSeed = null;
+            _generator = new RoundGenerator(Config, new SeededRandom(CurrentSeed));
+
+            State = new GameState(Config);
+            _path.Clear();
+            NewBest = false;
+            LastExcess = 0;
+            TutorialActive = tutorial;
+            Best = _storage.LoadBest();
+            Last = _storage.LoadLast();
+
+            if (tutorial)
+            {
+                Plan = Tutorial.CreatePlan();
+                Kind = RoundKind.Easy;
+                RoundGenerator.ApplyPlan(State, Plan);
+                RoundStarted?.Invoke();
+            }
+            else
+            {
+                StartNextRound();
+            }
+
+            Updated?.Invoke();
+        }
+
+        /// <summary>
+        /// Sonraki turu baslatir: hak tavanini uygular, zorluga gore yeni plan uretir, bloklari yerlestirir.
+        /// </summary>
+        public void StartNextRound()
+        {
+            EnsureStarted();
+
+            // Zorluk tur sirasina bagli: kolay -> orta -> zor, ilerledikce sikisir.
+            int next = State.Round + 1;
+            LastExcess = Difficulty.ApplyCeiling(State, next);
+            Kind = Difficulty.KindForRound(next, Config);
+            Plan = _generator.Generate(State.Board, State.Budget, Kind, next);
+            RoundGenerator.ApplyPlan(State, Plan);
+            _path.Clear();
+
+            RoundStarted?.Invoke();
+            Updated?.Invoke();
+        }
+
+        /// <summary>Parmak bir hucreye geldi. Capraz gecislerde ara hucre otomatik denenir.</summary>
+        public void MoveTo(CellPos pos)
+        {
+            EnsureStarted();
+
+            if (_path.MoveTo(State, pos))
+                Updated?.Invoke();
+        }
+
+        /// <summary>Cizilen yolu iptal eder (ornegin parmak tahtanin disina cikti).</summary>
+        public void ClearPath()
+        {
+            if (_path.IsEmpty)
+                return;
+
+            _path.Clear();
+            Updated?.Invoke();
+        }
+
+        /// <summary>Parmak birakildi: cizgiyi cozumler. Bos yol veya bitmis oyunda null doner.</summary>
+        public ReleaseResult Release()
+        {
+            EnsureStarted();
+
+            var path = new List<CellPos>(_path.Cells);
+            _path.Clear();
+
+            if (State.IsOver || path.Count == 0)
+            {
+                Updated?.Invoke();
+                return null;
+            }
+
+            ReleaseResult result = ReleaseResolver.Resolve(State, path);
+            TutorialActive = false;
+
+            if (result.GameOver)
+                Finish();
+
+            Released?.Invoke(result);
+            Updated?.Invoke();
+            return result;
+        }
+
+        /// <summary>Debug: hak ekler (negatif deger hak dusurur).</summary>
+        public void AddBudget(int amount)
+        {
+            EnsureStarted();
+            State.Budget += amount;
+            Updated?.Invoke();
+        }
+
+        /// <summary>Debug: ayni turu (taslar kalarak) yeniden uretir.</summary>
+        public void RegenerateRound()
+        {
+            EnsureStarted();
+
+            Board board = State.Board;
+            for (int y = 0; y < board.Height; y++)
+            {
+                for (int x = 0; x < board.Width; x++)
+                {
+                    if (board.Get(x, y) == CellType.Block)
+                        board.Set(x, y, CellType.Empty);
+                }
+            }
+
+            State.Round -= 1;
+            StartNextRound();
+        }
+
+        private void Finish()
+        {
+            State.IsOver = true;
+            Last = State.Score;
+            _storage.SaveLast(State.Score);
+
+            if (State.Score > Best)
+            {
+                Best = State.Score;
+                NewBest = true;
+                _storage.SaveBest(Best);
+            }
+
+            GameEnded?.Invoke();
+        }
+
+        private void EnsureStarted()
+        {
+            if (State == null)
+                throw new InvalidOperationException("Once StartNewGame cagrilmali.");
+        }
+
+        private static uint CreateRandomSeed()
+        {
+            return unchecked((uint)Guid.NewGuid().GetHashCode());
+        }
+    }
+}
