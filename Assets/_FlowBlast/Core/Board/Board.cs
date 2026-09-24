@@ -29,6 +29,24 @@ namespace FlowBlast.Core
             _cells = new CellType[width * height]; // varsayilan deger: CellType.Empty
         }
 
+        /// <summary>Tahtanin bagimsiz bir kopyasi. Kopyadaki degisiklik orijinali etkilemez.</summary>
+        public Board Clone()
+        {
+            var copy = new Board(Width, Height);
+            Array.Copy(_cells, copy._cells, _cells.Length);
+            return copy;
+        }
+
+        /// <summary>Baska bir tahtanin icerigini bu tahtaya kopyalar (boyutlar ayni olmali).</summary>
+        public void CopyFrom(Board other)
+        {
+            if (other == null) throw new ArgumentNullException(nameof(other));
+            if (other.Width != Width || other.Height != Height)
+                throw new ArgumentException($"Boyut uyusmuyor: {other.Width}x{other.Height} -> {Width}x{Height}.", nameof(other));
+
+            Array.Copy(other._cells, _cells, _cells.Length);
+        }
+
         /// <summary>Koordinat tahtanin icinde mi?</summary>
         public bool IsInside(int x, int y)
         {

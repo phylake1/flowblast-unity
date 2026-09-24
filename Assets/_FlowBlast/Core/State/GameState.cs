@@ -1,3 +1,5 @@
+using System;
+
 namespace FlowBlast.Core
 {
     /// <summary>
@@ -17,7 +19,7 @@ namespace FlowBlast.Core
         /// <summary>Kacinci turdayiz (ilk tur baslayinca 1).</summary>
         public int Round { get; internal set; }
 
-        /// <summary>Oyun boyunca cekilen cizgi sayisi.</summary>
+        /// <summary>Bu turda cekilen cizgi sayisi.</summary>
         public int Strokes { get; internal set; }
 
         public bool IsOver { get; internal set; }
@@ -27,6 +29,17 @@ namespace FlowBlast.Core
             Config = config ?? new GameConfig();
             Board = new Board(Config.BoardSize, Config.BoardSize);
             Budget = Config.StartBudget;
+        }
+
+        /// <summary>
+        /// Var olan bir tahta ve hak ile gecici durum olusturur.
+        /// Tur ureteci ve simulator, planlari denemek icin kullanir.
+        /// </summary>
+        internal GameState(GameConfig config, Board board, int budget)
+        {
+            Config = config ?? throw new ArgumentNullException(nameof(config));
+            Board = board ?? throw new ArgumentNullException(nameof(board));
+            Budget = budget;
         }
     }
 }
