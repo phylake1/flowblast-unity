@@ -16,6 +16,10 @@ namespace FlowBlast.Game
         [SerializeField] private BoardView boardView;
         [SerializeField] private BoardInput boardInput;
         [SerializeField] private GameHud hud;
+        [Tooltip("Bos birakilirsa bu nesneye otomatik eklenir.")]
+        [SerializeField] private SfxPlayer sfx;
+        [Tooltip("Bos birakilirsa bu nesneye otomatik eklenir.")]
+        [SerializeField] private FeedbackDirector feedback;
 
         [Header("Oyun")]
         [SerializeField] private bool startWithTutorial;
@@ -48,6 +52,17 @@ namespace FlowBlast.Game
             boardView.Bind(_session, mainCamera);
             boardInput.Bind(_session, boardView, CanDraw);
             hud.Bind(_session, this, boardView);
+
+            if (sfx == null)
+                sfx = GetComponent<SfxPlayer>();
+            if (sfx == null)
+                sfx = gameObject.AddComponent<SfxPlayer>();
+            if (feedback == null)
+                feedback = GetComponent<FeedbackDirector>();
+            if (feedback == null)
+                feedback = gameObject.AddComponent<FeedbackDirector>();
+            feedback.Bind(_session, boardView, hud, sfx);
+            Haptics.EnsureAndroidPermission();
 
             boardView.ClearFinished += OnClearFinished;
             boardInput.PressStarted += OnPressStarted;

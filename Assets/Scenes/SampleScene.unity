@@ -410,6 +410,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1074593158}
   - component: {fileID: 1074593157}
+  - component: {fileID: 1074593160}
+  - component: {fileID: 1074593159}
   m_Layer: 0
   m_Name: Bootstrap
   m_TagString: Untagged
@@ -433,6 +435,8 @@ MonoBehaviour:
   boardView: {fileID: 1149303525}
   boardInput: {fileID: 1149303524}
   hud: {fileID: 1055846539}
+  sfx: {fileID: 1074593160}
+  feedback: {fileID: 1074593159}
   startWithTutorial: 0
   nextRoundDelay: 0.35
   useFixedSeed: 0
@@ -452,6 +456,42 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1074593159
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1074593156}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8a45b8180bff43ce810e709b4559151, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FlowBlast.Game::FlowBlast.Game.FeedbackDirector
+  comboSecondHitDelay: 0.09
+  gameOverDelay: 0.3
+--- !u!114 &1074593160
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1074593156}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e75d2054448ea495994e8692b0412d68, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FlowBlast.Game::FlowBlast.Game.SfxPlayer
+  masterVolume: 0.8
+  tickClip: {fileID: 0}
+  popClip: {fileID: 0}
+  sparkleClip: {fileID: 0}
+  thudClip: {fileID: 0}
+  chimeClip: {fileID: 0}
+  gameOverClip: {fileID: 0}
+  clickClip: {fileID: 0}
+  tickScale: 00000000020000000400000007000000090000000c0000000e00000010000000130000001500000018000000
+  tickVolume: 0.55
 --- !u!1 &1149303523
 GameObject:
   m_ObjectHideFlags: 0

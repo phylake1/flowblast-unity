@@ -82,6 +82,20 @@ namespace FlowBlast.Game
 
         public bool IsMenuOpen => _menu != null && _menu.activeSelf;
 
+        /// <summary>Bir arayuz butonuna basildi (ses ve titresim icin).</summary>
+        public event Action ButtonClicked;
+
+        private sealed class SwitchView
+        {
+            public Image Track;
+            public RectTransform Knob;
+            public Func<bool> Get;
+            public float Position;
+        }
+
+        private readonly List<SwitchView> _switches = new List<SwitchView>();
+        private static readonly Color SwitchOff = new Color(0.36f, 0.33f, 0.55f);
+
         public void Bind(GameSession session, GameBootstrap bootstrap, BoardView board)
         {
             Unbind();
@@ -154,22 +168,22 @@ namespace FlowBlast.Game
             gear.preserveAspect = true;
             var gearButton = gear.gameObject.AddComponent<Button>();
             gearButton.transition = Selectable.Transition.None;
-            gearButton.onClick.AddListener(() => SetMenuOpen(!IsMenuOpen));
+            gearButton.onClick.AddListener(() => { ButtonClicked?.Invoke(); SetMenuOpen(!IsMenuOpen); });
 
             // Anlik skor
             _scoreText = NewText("Score", _safeArea, 190, scoreColor, TextAnchor.MiddleCenter);
             Place(_scoreText.rectTransform, new Vector2(0.5f, 1f - scoreY), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000f, 240f));
 
             // Hak ve rozetler
-            _budgetText = NewText("Budget", _safeArea, 210, textColor, TextAnchor.MiddleCenter);
+            _budgetText = NewText("Budget", _safeArea, 150, textColor, TextAnchor.MiddleCenter);
             _budgetRect = _budgetText.rectTransform;
-            Place(_budgetRect, new Vector2(0.5f, 1f - budgetY), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(420f, 260f));
+            Place(_budgetRect, new Vector2(0.5f, 1f - budgetY), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 200f));
 
             _costBadge = new Badge(this, _safeArea, "Cost", costFill, costAccent, 58, new Vector2(118f, 90f));
-            Place(_costBadge.Rect, new Vector2(0.5f, 1f - budgetY), new Vector2(0.5f, 0.5f), new Vector2(-270f, -8f), new Vector2(118f, 90f));
+            Place(_costBadge.Rect, new Vector2(0.5f, 1f - budgetY), new Vector2(0.5f, 0.5f), new Vector2(-185f, -4f), new Vector2(118f, 90f));
 
             _gainBadge = new Badge(this, _safeArea, "Gain", gainFill, gainAccent, 58, new Vector2(118f, 90f));
-            Place(_gainBadge.Rect, new Vector2(0.5f, 1f - budgetY), new Vector2(0.5f, 0.5f), new Vector2(270f, -8f), new Vector2(118f, 90f));
+            Place(_gainBadge.Rect, new Vector2(0.5f, 1f - budgetY), new Vector2(0.5f, 0.5f), new Vector2(185f, -4f), new Vector2(118f, 90f));
 
             // Parmagi takip eden balon (guvenli alan disinda, tum canvas'ta serbest)
             _popup = new Badge(this, _canvasRect, "FingerPopup", costFill, costAccent, 92, new Vector2(190f, 140f));
@@ -217,17 +231,72 @@ namespace FlowBlast.Game
 
             Image panel = NewImage("Panel", blocker.rectTransform, ShapeSprites.RoundedRect(0.4f), panelColor);
             panel.type = Image.Type.Sliced;
-            Place(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 1000f));
+            Place(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 1180f));
 
             Text title = NewText("Title", panel.rectTransform, 84, textColor, TextAnchor.MiddleCenter);
             Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(740f, 130f));
             title.text = "Ayarlar";
 
-            AddMenuButton(panel.rectTransform, "Yeni oyun", -320f, () => { SetMenuOpen(false); _bootstrap.NewGame(false); });
-            AddMenuButton(panel.rectTransform, "Nasıl oynanır", -530f, () => { SetMenuOpen(false); _bootstrap.NewGame(true); });
-            AddMenuButton(panel.rectTransform, "Kapat", -740f, () => SetMenuOpen(false));
+            AddToggleRow(panel.rectTransform, "Ses", -250f, () => GameSettings.SoundEnabled, v => GameSettings.SoundEnabled = v);
+            AddToggleRow(panel.rectTransform, "Titreşim", -400f, () => GameSettings.HapticsEnabled, v => GameSettings.HapticsEnabled = v);
+
+            Image divider = NewImage("Divider", panel.rectTransform, null, new Color(1f, 1f, 1f, 0.1f));
+            divider.raycastTarget = false;
+            Place(divider.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -500f), new Vector2(660f, 4f));
+
+            AddMenuButton(panel.rectTransform, "Yeni oyun", -620f, () => { SetMenuOpen(false); _bootstrap.NewGame(false); });
+            AddMenuButton(panel.rectTransform, "Nasıl oynanır", -810f, () => { SetMenuOpen(false); _bootstrap.NewGame(true); });
+            AddMenuButton(panel.rectTransform, "Kapat", -1000f, () => SetMenuOpen(false));
 
             _menu.SetActive(false);
+        }
+
+        /// <summary>Solda yazi, sagda kaydirmali acik/kapali anahtari olan satir.</summary>
+        private void AddToggleRow(RectTransform parent, string label, float y, Func<bool> get, Action<bool> set)
+        {
+            Text text = NewText(label, parent, 64, textColor, TextAnchor.MiddleLeft);
+            Place(text.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 0.5f), new Vector2(-320f, y), new Vector2(420f, 120f));
+            text.text = label;
+
+            Image track = NewImage(label + " Switch", parent, ShapeSprites.RoundedRect(0.44f), SwitchOff);
+            track.type = Image.Type.Sliced;
+            Place(track.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(235f, y), new Vector2(170f, 92f));
+
+            Image knob = NewImage("Knob", track.rectTransform, ShapeSprites.RoundedRect(0.35f), Color.white);
+            knob.type = Image.Type.Sliced;
+            knob.raycastTarget = false;
+            Place(knob.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(72f, 72f));
+
+            var sw = new SwitchView { Track = track, Knob = knob.rectTransform, Get = get, Position = get() ? 1f : 0f };
+            _switches.Add(sw);
+            ApplySwitch(sw);
+
+            var button = track.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() =>
+            {
+                set(!get());
+                ButtonClicked?.Invoke(); // ses yeni acildiysa klik duyulur, kapandiysa duyulmaz
+            });
+        }
+
+        private void UpdateSwitches(float dt)
+        {
+            foreach (SwitchView sw in _switches)
+            {
+                float target = sw.Get() ? 1f : 0f;
+                if (Mathf.Approximately(sw.Position, target))
+                    continue;
+                sw.Position = Mathf.MoveTowards(sw.Position, target, dt * 7f);
+                ApplySwitch(sw);
+            }
+        }
+
+        private void ApplySwitch(SwitchView sw)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, sw.Position);
+            sw.Knob.anchoredPosition = new Vector2(Mathf.Lerp(-39f, 39f, k), 0f);
+            sw.Track.color = Color.Lerp(SwitchOff, gainAccent, k);
         }
 
         private void AddMenuButton(RectTransform parent, string label, float y, Action onClick)
@@ -240,7 +309,7 @@ namespace FlowBlast.Game
             ColorBlock colors = button.colors;
             colors.pressedColor = new Color(0.8f, 0.8f, 0.8f);
             button.colors = colors;
-            button.onClick.AddListener(() => onClick());
+            button.onClick.AddListener(() => { ButtonClicked?.Invoke(); onClick(); });
 
             Text text = NewText("Label", bg.rectTransform, 56, textColor, TextAnchor.MiddleCenter);
             Stretch(text.rectTransform);
@@ -269,6 +338,8 @@ namespace FlowBlast.Game
 
         private void Update()
         {
+            UpdateSwitches(Time.unscaledDeltaTime);
+
             if (_session == null || _session.State == null || _canvasRect == null)
                 return;
 
