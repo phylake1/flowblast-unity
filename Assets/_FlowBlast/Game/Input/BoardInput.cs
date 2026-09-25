@@ -1,6 +1,7 @@
 using System;
 using FlowBlast.Core;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace FlowBlast.Game
@@ -8,6 +9,7 @@ namespace FlowBlast.Game
     /// <summary>
     /// Parmak (telefonda) veya fare (editorde) girdisini okur ve GameSession'a iletir.
     /// Hizli kaydirmalarda arada atlanan hucreleri kacirmamak icin iki kare arasini adim adim tarar.
+    /// Dokunus bir arayuz ogesinin (buton, menu) uzerinde baslarsa o dokunus tamamen yok sayilir.
     /// </summary>
     public sealed class BoardInput : MonoBehaviour
     {
@@ -18,6 +20,7 @@ namespace FlowBlast.Game
         private BoardView _view;
         private Func<bool> _canDraw;
         private bool _wasPressed;
+        private bool _pressOnUi;
         private bool _hasLast;
         private Vector2 _lastLocal;
 
@@ -42,22 +45,25 @@ namespace FlowBlast.Game
             if (pressed && !_wasPressed)
             {
                 _hasLast = false;
-                PressStarted?.Invoke();
+                _pressOnUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+                if (!_pressOnUi)
+                    PressStarted?.Invoke();
             }
 
             if (pressed)
             {
-                if (_canDraw())
+                if (!_pressOnUi && _canDraw())
                     Drag(pointer.position.ReadValue());
             }
             else if (_wasPressed)
             {
-                if (_canDraw())
+                if (!_pressOnUi && _canDraw())
                     _session.Release();
                 else
                     _session.ClearPath();
 
                 _hasLast = false;
+                _pressOnUi = false;
             }
 
             _wasPressed = pressed;

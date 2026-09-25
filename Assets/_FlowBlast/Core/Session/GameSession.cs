@@ -16,6 +16,8 @@ namespace FlowBlast.Core
         private readonly DrawPath _path = new DrawPath();
         private uint? _pendingSeed;
         private RoundGenerator _generator;
+        private ReleaseResult _preview;
+        private bool _previewDirty = true;
 
         /// <summary>Durum degisti; ekran yeniden cizilmeli.</summary>
         public event Action Updated;
@@ -36,6 +38,23 @@ namespace FlowBlast.Core
 
         /// <summary>Su an cizilmekte olan yol.</summary>
         public IReadOnlyList<CellPos> CurrentPath => _path.Cells;
+
+        /// <summary>
+        /// Cizilen yol simdi birakilsa ne olacagi (patlayacak hatlar, geri kazanilacak hak).
+        /// Yol bossa null. Gercek durumu degistirmez.
+        /// </summary>
+        public ReleaseResult Preview
+        {
+            get
+            {
+                if (_previewDirty)
+                {
+                    _preview = State == null || _path.IsEmpty ? null : ReleasePreview.Compute(State, _path.Cells);
+                    _previewDirty = false;
+                }
+                return _preview;
+            }
+        }
 
         /// <summary>Bu oyunun seed'i. Ayni seed ile baslayan oyun ayni turlari uretir (bug tekrari, gunluk challenge).</summary>
         public uint CurrentSeed { get; private set; }
@@ -69,6 +88,7 @@ namespace FlowBlast.Core
 
             State = new GameState(Config);
             _path.Clear();
+            _previewDirty = true;
             NewBest = false;
             LastExcess = 0;
             TutorialActive = tutorial;
@@ -104,6 +124,7 @@ namespace FlowBlast.Core
             Plan = _generator.Generate(State.Board, State.Budget, Kind, next);
             RoundGenerator.ApplyPlan(State, Plan);
             _path.Clear();
+            _previewDirty = true;
 
             RoundStarted?.Invoke();
             Updated?.Invoke();
@@ -115,7 +136,10 @@ namespace FlowBlast.Core
             EnsureStarted();
 
             if (_path.MoveTo(State, pos))
+            {
+                _previewDirty = true;
                 Updated?.Invoke();
+            }
         }
 
         /// <summary>Cizilen yolu iptal eder (ornegin parmak tahtanin disina cikti).</summary>
@@ -125,6 +149,7 @@ namespace FlowBlast.Core
                 return;
 
             _path.Clear();
+            _previewDirty = true;
             Updated?.Invoke();
         }
 
@@ -135,6 +160,7 @@ namespace FlowBlast.Core
 
             var path = new List<CellPos>(_path.Cells);
             _path.Clear();
+            _previewDirty = true;
 
             if (State.IsOver || path.Count == 0)
             {
@@ -158,6 +184,7 @@ namespace FlowBlast.Core
         {
             EnsureStarted();
             State.Budget += amount;
+            _previewDirty = true;
             Updated?.Invoke();
         }
 

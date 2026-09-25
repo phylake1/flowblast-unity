@@ -15,7 +15,7 @@ namespace FlowBlast.Game
         [SerializeField] private Camera mainCamera;
         [SerializeField] private BoardView boardView;
         [SerializeField] private BoardInput boardInput;
-        [SerializeField] private DebugHud hud;
+        [SerializeField] private GameHud hud;
 
         [Header("Oyun")]
         [SerializeField] private bool startWithTutorial;
@@ -47,7 +47,7 @@ namespace FlowBlast.Game
 
             boardView.Bind(_session, mainCamera);
             boardInput.Bind(_session, boardView, CanDraw);
-            hud.Bind(_session, this);
+            hud.Bind(_session, this, boardView);
 
             boardView.ClearFinished += OnClearFinished;
             boardInput.PressStarted += OnPressStarted;
@@ -73,7 +73,7 @@ namespace FlowBlast.Game
 
         private bool CanDraw()
         {
-            return !_transitioning && !boardView.IsBusy;
+            return !_transitioning && !boardView.IsBusy && !hud.IsMenuOpen;
         }
 
         private void OnPressStarted()
