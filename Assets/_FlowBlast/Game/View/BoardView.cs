@@ -157,6 +157,11 @@ namespace FlowBlast.Game
 
         private float VisualSize => cellSize * (1f - cellGap);
 
+        /// <summary>Hucrenin ekrandaki kenar uzunlugu (bosluk haric).</summary>
+        public float VisualCellSize => VisualSize;
+
+        public float CornerRadius => cornerRadius;
+
         public void Bind(GameSession session, Camera targetCamera)
         {
             Unbind();
@@ -641,7 +646,8 @@ namespace FlowBlast.Game
             _popInCells.Clear();
         }
 
-        private void Shake(float amount)
+        /// <summary>Ekrani kisa sure sallar.</summary>
+        public void Shake(float amount)
         {
             _shakeAmount = Mathf.Max(_shakeAmount, amount);
             _shakeTime = shakeDuration;

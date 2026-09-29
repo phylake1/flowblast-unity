@@ -68,6 +68,15 @@ namespace FlowBlast.Game
         private GameObject _gameOver;
         private Text _gameOverScore;
         private Text _gameOverRecord;
+        private Text _tutorialCaption;
+        private int _captionStep = int.MinValue;
+
+        private static readonly string[] TutorialCaptions =
+        {
+            "Parlayan kutuların üzerinden çiz ve satırı doldur",
+            "Patlayan her blok sana hak kazandırır",
+            "Çizgi hakkından düşer. Hakkın bitmeden tahtayı temizle!"
+        };
 
         private float _shownScore;
         private int _displayedScore = int.MinValue;
@@ -109,6 +118,7 @@ namespace FlowBlast.Game
 
             _session.Released += OnReleased;
             _session.RoundStarted += OnRoundStarted;
+            _session.TutorialCompleted += OnTutorialCompleted;
         }
 
         private void OnDestroy()
@@ -123,6 +133,7 @@ namespace FlowBlast.Game
 
             _session.Released -= OnReleased;
             _session.RoundStarted -= OnRoundStarted;
+            _session.TutorialCompleted -= OnTutorialCompleted;
             _session = null;
         }
 
@@ -188,6 +199,11 @@ namespace FlowBlast.Game
             // Parmagi takip eden balon (guvenli alan disinda, tum canvas'ta serbest)
             _popup = new Badge(this, _canvasRect, "FingerPopup", costFill, costAccent, 92, new Vector2(190f, 140f));
             Place(_popup.Rect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(190f, 140f));
+
+            _tutorialCaption = NewText("TutorialCaption", _safeArea, 50, textColor, TextAnchor.MiddleCenter);
+            _tutorialCaption.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Place(_tutorialCaption.rectTransform, new Vector2(0.5f, 0.085f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 170f));
+            _tutorialCaption.gameObject.SetActive(false);
 
             BuildGameOver();
             BuildMenu();
@@ -390,6 +406,7 @@ namespace FlowBlast.Game
 
             UpdateFingerPopup(drawing);
             UpdateFloating(Time.deltaTime);
+            UpdateTutorialCaption();
 
             bool over = _session.IsOver;
             if (_gameOver.activeSelf != over)
@@ -442,6 +459,24 @@ namespace FlowBlast.Game
             SpawnFloating("+" + result.Gained, local, 120, scoreColor);
             if (result.IsCombo)
                 SpawnFloating("KOMBO x" + _session.Config.ComboMultiplier, local + new Vector2(0f, -130f), 80, textColor);
+        }
+
+        private void UpdateTutorialCaption()
+        {
+            int step = _session.TutorialActive ? _session.TutorialStep : -1;
+            if (step == _captionStep)
+                return;
+
+            _captionStep = step;
+            bool show = step >= 0 && step < TutorialCaptions.Length;
+            _tutorialCaption.gameObject.SetActive(show);
+            if (show)
+                _tutorialCaption.text = TutorialCaptions[step];
+        }
+
+        private void OnTutorialCompleted()
+        {
+            SpawnFloating("Hazırsın!", CanvasPositionOf(_budgetRect) + new Vector2(0f, -170f), 96, gainAccent);
         }
 
         private void OnRoundStarted()

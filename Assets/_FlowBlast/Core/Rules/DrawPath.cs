@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace FlowBlast.Core
@@ -10,6 +11,8 @@ namespace FlowBlast.Core
     ///  - Bir onceki hucreye geri donmek son hucreyi siler (geri alma).
     ///  - Uzunluk kalan haktan fazla olamaz.
     ///  - Capraz harekette aradaki kose hucresi otomatik denenir.
+    /// Istege bagli "allow" kurali (ornegin tutorial'da sadece hedef hucreler) yeni hucre eklemeyi kisitlar;
+    /// geri almaya engel olmaz.
     /// </summary>
     public sealed class DrawPath
     {
@@ -40,9 +43,9 @@ namespace FlowBlast.Core
         /// Parmak <paramref name="pos"/> hucresine geldi. Capraz gecislerde ara hucreyi otomatik dener.
         /// Yol degistiyse true doner.
         /// </summary>
-        public bool MoveTo(GameState state, CellPos pos)
+        public bool MoveTo(GameState state, CellPos pos, Predicate<CellPos> allow = null)
         {
-            if (TryStep(state, pos))
+            if (TryStep(state, pos, allow))
                 return true;
 
             if (_cells.Count == 0)
@@ -56,15 +59,15 @@ namespace FlowBlast.Core
             var cornerA = new CellPos(pos.X, last.Y);
             var cornerB = new CellPos(last.X, pos.Y);
 
-            if (TryStep(state, cornerA))
+            if (TryStep(state, cornerA, allow))
             {
-                TryStep(state, pos);
+                TryStep(state, pos, allow);
                 return true;
             }
 
-            if (TryStep(state, cornerB))
+            if (TryStep(state, cornerB, allow))
             {
-                TryStep(state, pos);
+                TryStep(state, pos, allow);
                 return true;
             }
 
@@ -74,7 +77,7 @@ namespace FlowBlast.Core
         /// <summary>
         /// Tek adim: yolu baslatir, uzatir veya geri alir. Yol degistiyse true doner.
         /// </summary>
-        public bool TryStep(GameState state, CellPos pos)
+        public bool TryStep(GameState state, CellPos pos, Predicate<CellPos> allow = null)
         {
             Board board = state.Board;
 
@@ -86,7 +89,7 @@ namespace FlowBlast.Core
             // Baslat
             if (count == 0)
             {
-                if (board.IsEmpty(pos) && state.Budget > 0)
+                if (board.IsEmpty(pos) && state.Budget > 0 && (allow == null || allow(pos)))
                 {
                     _cells.Add(pos);
                     return true;
@@ -115,6 +118,8 @@ namespace FlowBlast.Core
             if (Contains(pos))
                 return false;
             if (count >= state.Budget)
+                return false;
+            if (allow != null && !allow(pos))
                 return false;
 
             _cells.Add(pos);

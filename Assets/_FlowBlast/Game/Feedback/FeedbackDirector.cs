@@ -44,6 +44,7 @@ namespace FlowBlast.Game
             {
                 _session.Updated += OnUpdated;
                 _session.Released += OnReleased;
+                _session.TutorialRejected += OnTutorialRejected;
             }
             if (_board != null)
                 _board.ClearFinished += OnClearFinished;
@@ -62,6 +63,7 @@ namespace FlowBlast.Game
             {
                 _session.Updated -= OnUpdated;
                 _session.Released -= OnReleased;
+                _session.TutorialRejected -= OnTutorialRejected;
             }
             if (_board != null)
                 _board.ClearFinished -= OnClearFinished;
@@ -115,6 +117,15 @@ namespace FlowBlast.Game
                 _sfx.GameOver(gameOverDelay);
                 StartCoroutine(PlayHapticLater(HapticType.Failure, gameOverDelay));
             }
+        }
+
+        /// <summary>Tutorial'da cizgi eksik birakildi: hafif sallanti ve uyari titresimi, hak harcanmaz.</summary>
+        private void OnTutorialRejected()
+        {
+            if (_board != null)
+                _board.Shake(0.12f);
+            _sfx.Thud();
+            Haptics.Play(HapticType.Warning);
         }
 
         private void OnClearFinished(ReleaseResult result)

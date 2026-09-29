@@ -20,6 +20,8 @@ namespace FlowBlast.Game
         [SerializeField] private SfxPlayer sfx;
         [Tooltip("Bos birakilirsa bu nesneye otomatik eklenir.")]
         [SerializeField] private FeedbackDirector feedback;
+        [Tooltip("Bos birakilirsa Board nesnesine otomatik eklenir.")]
+        [SerializeField] private TutorialGhost tutorialGhost;
 
         [Header("Oyun")]
         [SerializeField] private bool startWithTutorial;
@@ -64,10 +66,19 @@ namespace FlowBlast.Game
             feedback.Bind(_session, boardView, hud, sfx);
             Haptics.EnsureAndroidPermission();
 
+            if (tutorialGhost == null)
+                tutorialGhost = boardView.GetComponent<TutorialGhost>();
+            if (tutorialGhost == null)
+                tutorialGhost = boardView.gameObject.AddComponent<TutorialGhost>();
+            tutorialGhost.Bind(_session, boardView, CanDraw);
+
+            _session.TutorialCompleted += OnTutorialCompleted;
+
             boardView.ClearFinished += OnClearFinished;
             boardInput.PressStarted += OnPressStarted;
 
-            NewGame(startWithTutorial);
+            // Ilk acilista tutorial otomatik baslar; bitince bir daha gelmez
+            NewGame(startWithTutorial || !TutorialDone);
         }
 
         private void OnDestroy()
@@ -76,6 +87,18 @@ namespace FlowBlast.Game
                 boardView.ClearFinished -= OnClearFinished;
             if (boardInput != null)
                 boardInput.PressStarted -= OnPressStarted;
+            if (_session != null)
+                _session.TutorialCompleted -= OnTutorialCompleted;
+        }
+
+        private const string TutorialDoneKey = "flowblast.tutorialDone";
+
+        private static bool TutorialDone => PlayerPrefs.GetInt(TutorialDoneKey, 0) == 1;
+
+        private void OnTutorialCompleted()
+        {
+            PlayerPrefs.SetInt(TutorialDoneKey, 1);
+            PlayerPrefs.Save();
         }
 
         public void NewGame(bool tutorial)

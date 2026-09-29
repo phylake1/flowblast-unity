@@ -7,13 +7,17 @@ namespace FlowBlast.Core
     /// Bir oyun oturumu: tum kurallari bir araya getirir. Prototipteki controller.ts'in karsiligi.
     /// Gorsel katman sadece bu sinifla konusur:
     ///  - Girdi: StartNewGame, MoveTo (parmak hareketi), Release (parmak kalkti), StartNextRound.
-    ///  - Cikti: olaylar (Updated, RoundStarted, Released, GameEnded) ve okunabilir durum.
+    ///  - Cikti: olaylar (Updated, RoundStarted, Released, GameEnded, Tutorial*) ve okunabilir durum.
     /// Tur gecisini otomatik yapmaz: gorsel katman patlama animasyonlari bitince StartNextRound cagirir.
+    ///
+    /// Tutorial: egitim turunun 3 cizgisi sirayla ogretilir. Tutorial surerken sadece o adimin hedef
+    /// hucreleri cizilebilir; yol hedefin tamamini kapsamadan birakilirsa hak harcanmaz, cizgi iptal olur.
     /// </summary>
     public sealed class GameSession
     {
         private readonly IScoreStorage _storage;
         private readonly DrawPath _path = new DrawPath();
+        private readonly Predicate<CellPos> _tutorialAllow;
         private uint? _pendingSeed;
         private RoundGenerator _generator;
         private ReleaseResult _preview;
@@ -30,6 +34,12 @@ namespace FlowBlast.Core
 
         /// <summary>Hak bitti, oyun sona erdi.</summary>
         public event Action GameEnded;
+
+        /// <summary>Tutorial'da yol hedefi tamamlamadan birakildi; hak harcanmadi.</summary>
+        public event Action TutorialRejected;
+
+        /// <summary>Tutorial'in son adimi da basariyla cizildi.</summary>
+        public event Action TutorialCompleted;
 
         public GameConfig Config { get; }
         public GameState State { get; private set; }
@@ -62,7 +72,16 @@ namespace FlowBlast.Core
         public int Best { get; private set; }
         public int Last { get; private set; }
         public bool NewBest { get; private set; }
+
+        /// <summary>Tutorial suruyor.</summary>
         public bool TutorialActive { get; private set; }
+
+        /// <summary>Tutorial'in kacinci adimindayiz (0'dan baslar).</summary>
+        public int TutorialStep { get; private set; }
+
+        /// <summary>Tutorial'in bu adiminda cizilmesi gereken yol; tutorial yoksa null.</summary>
+        public IReadOnlyList<CellPos> TutorialTarget =>
+            TutorialActive && Plan != null && TutorialStep < Plan.Strokes.Count ? Plan.Strokes[TutorialStep] : null;
 
         /// <summary>Son tur gecisinde tavana takilip puana cevrilen hak.</summary>
         public int LastExcess { get; private set; }
@@ -75,6 +94,7 @@ namespace FlowBlast.Core
             Config = config ?? new GameConfig();
             _storage = storage ?? new InMemoryScoreStorage();
             _pendingSeed = seed;
+            _tutorialAllow = IsTutorialCell;
             Best = _storage.LoadBest();
             Last = _storage.LoadLast();
         }
@@ -92,6 +112,7 @@ namespace FlowBlast.Core
             NewBest = false;
             LastExcess = 0;
             TutorialActive = tutorial;
+            TutorialStep = 0;
             Best = _storage.LoadBest();
             Last = _storage.LoadLast();
 
@@ -117,6 +138,9 @@ namespace FlowBlast.Core
         {
             EnsureStarted();
 
+            // Tutorial sadece egitim turunu kapsar
+            TutorialActive = false;
+
             // Zorluk tur sirasina bagli: kolay -> orta -> zor, ilerledikce sikisir.
             int next = State.Round + 1;
             LastExcess = Difficulty.ApplyCeiling(State, next);
@@ -135,7 +159,7 @@ namespace FlowBlast.Core
         {
             EnsureStarted();
 
-            if (_path.MoveTo(State, pos))
+            if (_path.MoveTo(State, pos, TutorialActive ? _tutorialAllow : null))
             {
                 _previewDirty = true;
                 Updated?.Invoke();
@@ -153,7 +177,9 @@ namespace FlowBlast.Core
             Updated?.Invoke();
         }
 
-        /// <summary>Parmak birakildi: cizgiyi cozumler. Bos yol veya bitmis oyunda null doner.</summary>
+        /// <summary>
+        /// Parmak birakildi: cizgiyi cozumler. Bos yol, bitmis oyun veya tutorial'da eksik cizgide null doner.
+        /// </summary>
         public ReleaseResult Release()
         {
             EnsureStarted();
@@ -168,13 +194,32 @@ namespace FlowBlast.Core
                 return null;
             }
 
+            if (TutorialActive && !MatchesTutorialTarget(path))
+            {
+                Updated?.Invoke();
+                TutorialRejected?.Invoke();
+                return null;
+            }
+
             ReleaseResult result = ReleaseResolver.Resolve(State, path);
-            TutorialActive = false;
+
+            bool tutorialFinished = false;
+            if (TutorialActive)
+            {
+                TutorialStep++;
+                if (TutorialStep >= Plan.Strokes.Count || result.RoundComplete)
+                {
+                    TutorialActive = false;
+                    tutorialFinished = true;
+                }
+            }
 
             if (result.GameOver)
                 Finish();
 
             Released?.Invoke(result);
+            if (tutorialFinished)
+                TutorialCompleted?.Invoke();
             Updated?.Invoke();
             return result;
         }
@@ -205,6 +250,37 @@ namespace FlowBlast.Core
 
             State.Round -= 1;
             StartNextRound();
+        }
+
+        private bool IsTutorialCell(CellPos pos)
+        {
+            IReadOnlyList<CellPos> target = TutorialTarget;
+            if (target == null)
+                return true;
+
+            for (int i = 0; i < target.Count; i++)
+            {
+                if (target[i] == pos)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>Yol, hedefin tum hucrelerini kapsiyor mu (yon onemli degil).</summary>
+        private bool MatchesTutorialTarget(List<CellPos> path)
+        {
+            IReadOnlyList<CellPos> target = TutorialTarget;
+            if (target == null)
+                return true;
+            if (path.Count != target.Count)
+                return false;
+
+            for (int i = 0; i < target.Count; i++)
+            {
+                if (!path.Contains(target[i]))
+                    return false;
+            }
+            return true;
         }
 
         private void Finish()
