@@ -49,7 +49,10 @@ namespace FlowBlast.Game
             if (_board != null)
                 _board.ClearFinished += OnClearFinished;
             if (_hud != null)
+            {
                 _hud.ButtonClicked += OnButtonClicked;
+                _hud.LessonTick += OnLessonTick;
+            }
         }
 
         private void OnDestroy()
@@ -68,7 +71,10 @@ namespace FlowBlast.Game
             if (_board != null)
                 _board.ClearFinished -= OnClearFinished;
             if (_hud != null)
+            {
                 _hud.ButtonClicked -= OnButtonClicked;
+                _hud.LessonTick -= OnLessonTick;
+            }
 
             _session = null;
             _board = null;
@@ -135,6 +141,13 @@ namespace FlowBlast.Game
                 _sfx.Chime();
                 Haptics.Play(HapticType.Success);
             }
+        }
+
+        /// <summary>Hak anlatiminda sayi degisti: artarken yukselen, azalirken alcalan tik.</summary>
+        private void OnLessonTick(int value, bool increased)
+        {
+            _sfx.Tick(Mathf.Max(1, value), !increased);
+            Haptics.Play(HapticType.Selection);
         }
 
         private void OnButtonClicked()

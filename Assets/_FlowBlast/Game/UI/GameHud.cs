@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using FlowBlast.Core;
 using UnityEngine;
@@ -94,6 +95,25 @@ namespace FlowBlast.Game
         /// <summary>Bir arayuz butonuna basildi (ses ve titresim icin).</summary>
         public event Action ButtonClicked;
 
+        /// <summary>Hak anlatimi sirasinda hak sayisi bir adim degisti (yeni deger, artti mi).</summary>
+        public event Action<int, bool> LessonTick;
+
+        /// <summary>Hak anlatimi (ara sahne) suruyor; bu sirada cizim yapilmaz.</summary>
+        public bool IsLessonActive => _lessonActive;
+
+        private RectTransform _lessonRoot;
+        private CanvasGroup _lessonGroup;
+        private Image[] _lessonDim;
+        private Text _lessonCaption;
+        private Text _lessonHint;
+        private bool _lessonActive;
+        private bool _lessonReady;
+        private int _lessonBudget;
+        private bool _lessonPending;
+        private int _lessonBefore;
+        private int _lessonCost;
+        private int _lessonGain;
+
         private sealed class SwitchView
         {
             public Image Track;
@@ -119,6 +139,8 @@ namespace FlowBlast.Game
             _session.Released += OnReleased;
             _session.RoundStarted += OnRoundStarted;
             _session.TutorialCompleted += OnTutorialCompleted;
+            if (_board != null)
+                _board.ClearFinished += OnBoardClearFinished;
         }
 
         private void OnDestroy()
@@ -134,6 +156,8 @@ namespace FlowBlast.Game
             _session.Released -= OnReleased;
             _session.RoundStarted -= OnRoundStarted;
             _session.TutorialCompleted -= OnTutorialCompleted;
+            if (_board != null)
+                _board.ClearFinished -= OnBoardClearFinished;
             _session = null;
         }
 
@@ -206,6 +230,7 @@ namespace FlowBlast.Game
             _tutorialCaption.gameObject.SetActive(false);
 
             BuildGameOver();
+            BuildLesson();
             BuildMenu();
 
             _costBadge.SetVisible(false);
@@ -381,7 +406,7 @@ namespace FlowBlast.Game
                 _lastBudget = st.Budget;
             }
             _budgetPunch = Mathf.MoveTowards(_budgetPunch, 0f, Time.deltaTime * 4f);
-            SetNumber(_budgetText, ref _displayedBudget, st.Budget, null);
+            SetNumber(_budgetText, ref _displayedBudget, _lessonActive ? _lessonBudget : st.Budget, null);
             _budgetRect.localScale = Vector3.one * (1f + 0.22f * _budgetPunch * _budgetPunch);
             _budgetText.color = Color.Lerp(textColor, _budgetFlash, _budgetPunch);
 
@@ -390,18 +415,32 @@ namespace FlowBlast.Game
             ReleaseResult preview = drawing > 0 ? _session.Preview : null;
             int gain = preview != null ? preview.BlocksCleared : 0;
 
-            _costBadge.SetVisible(drawing > 0);
-            _gainBadge.SetVisible(gain > 0);
-            if (drawing != _displayedCost)
+            if (_lessonActive)
             {
-                _displayedCost = drawing;
-                _costBadge.SetText("-" + drawing);
-                _popup.SetText("-" + drawing);
+                float lessonPulse = 1f + 0.08f * Mathf.Sin(Time.unscaledTime * 8f);
+                _costBadge.Rect.localScale = Vector3.one * lessonPulse;
+                _gainBadge.Rect.localScale = Vector3.one * lessonPulse;
             }
-            if (gain != _displayedGain)
+            else
             {
-                _displayedGain = gain;
-                _gainBadge.SetText("+" + gain);
+                _costBadge.SetVisible(drawing > 0);
+                _gainBadge.SetVisible(gain > 0);
+                if (drawing != _displayedCost)
+                {
+                    _displayedCost = drawing;
+                    _costBadge.SetText("-" + drawing);
+                    _popup.SetText("-" + drawing);
+                }
+                if (gain != _displayedGain)
+                {
+                    _displayedGain = gain;
+                    _gainBadge.SetText("+" + gain);
+                }
+
+                // Tutorial'da cizerken rozetler dikkat ceksin
+                float pulse = _session.TutorialActive && drawing > 0 ? 1f + 0.12f * Mathf.Sin(Time.unscaledTime * 10f) : 1f;
+                _costBadge.Rect.localScale = Vector3.one * pulse;
+                _gainBadge.Rect.localScale = Vector3.one * (_session.TutorialActive && gain > 0 ? pulse : 1f);
             }
 
             UpdateFingerPopup(drawing);
@@ -447,6 +486,15 @@ namespace FlowBlast.Game
 
         private void OnReleased(ReleaseResult result)
         {
+            // Tutorial'in ilk cizgisi patladiysa, patlama animasyonu bitince hak anlatimini goster
+            if (_session.TutorialActive && _session.TutorialStep == 1 && result.BlocksCleared > 0)
+            {
+                _lessonPending = true;
+                _lessonCost = result.Path.Count;
+                _lessonGain = result.BlocksCleared;
+                _lessonBefore = _session.State.Budget + _lessonCost - _lessonGain;
+            }
+
             if (result.Gained <= 0 || _board == null || result.ClearedCells.Count == 0)
                 return;
 
@@ -459,6 +507,163 @@ namespace FlowBlast.Game
             SpawnFloating("+" + result.Gained, local, 120, scoreColor);
             if (result.IsCombo)
                 SpawnFloating("KOMBO x" + _session.Config.ComboMultiplier, local + new Vector2(0f, -130f), 80, textColor);
+        }
+
+        // ------------------------------------------------------------------
+        // Hak anlatimi (ara sahne)
+        // ------------------------------------------------------------------
+
+        private void BuildLesson()
+        {
+            _lessonRoot = NewRect("Lesson", _canvasRect);
+            Stretch(_lessonRoot);
+            _lessonGroup = _lessonRoot.gameObject.AddComponent<CanvasGroup>();
+
+            // Hak bolumunun etrafini karartan dort parca (ortada aydinlik bir pencere kalir)
+            var dim = new Color(0.03f, 0.02f, 0.1f, 0.84f);
+            _lessonDim = new Image[4];
+            for (int i = 0; i < 4; i++)
+            {
+                _lessonDim[i] = NewImage("Dim" + i, _lessonRoot, null, dim);
+                _lessonDim[i].raycastTarget = true;
+            }
+
+            _lessonCaption = NewText("Caption", _lessonRoot, 58, textColor, TextAnchor.MiddleCenter);
+            _lessonCaption.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Place(_lessonCaption.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 220f));
+
+            _lessonHint = NewText("Hint", _lessonRoot, 44, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter);
+            Place(_lessonHint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 90f));
+
+            // Tum ekrana dokunma alani (gorunmez)
+            Image tap = NewImage("Tap", _lessonRoot, null, new Color(0f, 0f, 0f, 0f));
+            Stretch(tap.rectTransform);
+            var tapButton = tap.gameObject.AddComponent<Button>();
+            tapButton.transition = Selectable.Transition.None;
+            tapButton.onClick.AddListener(OnLessonTap);
+
+            _lessonRoot.gameObject.SetActive(false);
+        }
+
+        private void OnBoardClearFinished(ReleaseResult result)
+        {
+            if (!_lessonPending)
+                return;
+
+            _lessonPending = false;
+            StartCoroutine(LessonRoutine());
+        }
+
+        /// <summary>Hak bolumunu cevreleyecek sekilde karartma parcalarini yerlestirir.</summary>
+        private void LayoutLessonWindow(out float windowBottom)
+        {
+            Vector2 canvas = _canvasRect.rect.size;
+            Vector2 c = CanvasPositionOf(_budgetRect);
+            float hw = Mathf.Min(canvas.x * 0.5f, 380f);
+            float hh = 150f;
+            float left = -canvas.x * 0.5f, right = canvas.x * 0.5f;
+            float bottom = -canvas.y * 0.5f, top = canvas.y * 0.5f;
+
+            SetDim(_lessonDim[0], left, right, c.y + hh, top);        // ust
+            SetDim(_lessonDim[1], left, right, bottom, c.y - hh);     // alt
+            SetDim(_lessonDim[2], left, c.x - hw, c.y - hh, c.y + hh); // sol
+            SetDim(_lessonDim[3], c.x + hw, right, c.y - hh, c.y + hh); // sag
+
+            windowBottom = c.y - hh;
+        }
+
+        private static void SetDim(Image image, float xMin, float xMax, float yMin, float yMax)
+        {
+            RectTransform r = image.rectTransform;
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0.5f);
+            r.pivot = new Vector2(0.5f, 0.5f);
+            r.anchoredPosition = new Vector2((xMin + xMax) * 0.5f, (yMin + yMax) * 0.5f);
+            r.sizeDelta = new Vector2(Mathf.Max(0f, xMax - xMin), Mathf.Max(0f, yMax - yMin));
+        }
+
+        private IEnumerator LessonRoutine()
+        {
+            _lessonActive = true;
+            _lessonReady = false;
+            _lessonBudget = _lessonBefore;
+
+            LayoutLessonWindow(out float windowBottom);
+            _lessonCaption.rectTransform.anchoredPosition = new Vector2(0f, windowBottom - 150f);
+            _lessonHint.rectTransform.anchoredPosition = new Vector2(0f, windowBottom - 320f);
+            _lessonHint.gameObject.SetActive(false);
+            _costBadge.SetVisible(false);
+            _gainBadge.SetVisible(false);
+            _lessonRoot.gameObject.SetActive(true);
+
+            _lessonCaption.text = "Bu sayı senin hakkın: en fazla bu kadar kutu çizebilirsin";
+            yield return FadeLesson(0f, 1f, 0.3f);
+            yield return new WaitForSecondsRealtime(1.6f);
+
+            _lessonCaption.text = "Çizdiğin her kutu hakkından 1 düşer";
+            _costBadge.SetText("-" + _lessonCost);
+            _costBadge.SetVisible(true);
+            yield return new WaitForSecondsRealtime(0.6f);
+            for (int i = 0; i < _lessonCost; i++)
+            {
+                _lessonBudget--;
+                _budgetPunch = 1f;
+                _budgetFlash = costAccent;
+                LessonTick?.Invoke(_lessonBudget, false);
+                yield return new WaitForSecondsRealtime(0.25f);
+            }
+            yield return new WaitForSecondsRealtime(0.8f);
+
+            _lessonCaption.text = "Patlayan her blok sana 1 hak geri verir";
+            _gainBadge.SetText("+" + _lessonGain);
+            _gainBadge.SetVisible(true);
+            yield return new WaitForSecondsRealtime(0.6f);
+            for (int i = 0; i < _lessonGain; i++)
+            {
+                _lessonBudget++;
+                _budgetPunch = 1f;
+                _budgetFlash = gainAccent;
+                LessonTick?.Invoke(_lessonBudget, true);
+                yield return new WaitForSecondsRealtime(0.25f);
+            }
+            yield return new WaitForSecondsRealtime(0.8f);
+
+            _lessonCaption.text = "Hakkın bitmeden tahtayı temizlemeye çalış!";
+            _lessonHint.text = "Devam etmek için dokun";
+            _lessonHint.gameObject.SetActive(true);
+            _lessonReady = true;
+        }
+
+        private void OnLessonTap()
+        {
+            if (!_lessonReady)
+                return;
+
+            _lessonReady = false;
+            ButtonClicked?.Invoke();
+            StartCoroutine(CloseLesson());
+        }
+
+        private IEnumerator CloseLesson()
+        {
+            yield return FadeLesson(1f, 0f, 0.25f);
+            _lessonRoot.gameObject.SetActive(false);
+            _lessonActive = false;
+            _displayedCost = int.MinValue;
+            _displayedGain = int.MinValue;
+            _costBadge.Rect.localScale = Vector3.one;
+            _gainBadge.Rect.localScale = Vector3.one;
+        }
+
+        private IEnumerator FadeLesson(float from, float to, float duration)
+        {
+            float t = 0f;
+            while (t < duration)
+            {
+                t += Time.unscaledDeltaTime;
+                _lessonGroup.alpha = Mathf.Lerp(from, to, t / duration);
+                yield return null;
+            }
+            _lessonGroup.alpha = to;
         }
 
         private void UpdateTutorialCaption()

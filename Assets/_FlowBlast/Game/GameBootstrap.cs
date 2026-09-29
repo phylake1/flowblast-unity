@@ -111,7 +111,7 @@ namespace FlowBlast.Game
 
         private bool CanDraw()
         {
-            return !_transitioning && !boardView.IsBusy && !hud.IsMenuOpen;
+            return !_transitioning && !boardView.IsBusy && !hud.IsMenuOpen && !hud.IsLessonActive;
         }
 
         private void OnPressStarted()
