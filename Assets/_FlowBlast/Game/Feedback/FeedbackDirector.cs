@@ -55,6 +55,13 @@ namespace FlowBlast.Game
             }
         }
 
+        /// <summary>Acilis ekranindaki butonlar icin ses ve titresim.</summary>
+        public void BindMenu(MainMenu menu)
+        {
+            if (menu != null)
+                menu.ButtonClicked += OnButtonClicked;
+        }
+
         private void OnDestroy()
         {
             Unbind();

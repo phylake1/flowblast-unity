@@ -384,7 +384,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b3498a50f4c54942806aac45cfebb17, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FlowBlast.Game::FlowBlast.Game.GameHud
-  font: {fileID: 12800000, guid: 9ab614a367e7d46cd94291ea995381c4, type: 3}
+  font: {fileID: 12800000, guid: 4aaca5ce4b010439b8dd07d22c57ae49, type: 3}
   crownIcon: {fileID: 21300000, guid: 1c02095e40bf44141830f784387a8d91, type: 3}
   gearIcon: {fileID: 21300000, guid: 8eb6ef27e7af14a2da57ab4e587fb033, type: 3}
   textColor: {r: 1, g: 1, b: 1, a: 1}
@@ -396,10 +396,14 @@ MonoBehaviour:
   gainAccent: {r: 0.549, g: 0.776, b: 0.247, a: 1}
   panelColor: {r: 0.141, g: 0.11, b: 0.361, a: 1}
   buttonColor: {r: 0.227, g: 0.2, b: 0.502, a: 1}
+  captionPanelColor: {r: 0.17, g: 0.13, b: 0.42, a: 0.95}
   topRowY: 0.085
   scoreY: 0.21
   budgetY: 0.33
+  captionY: 0.09
   popupOffset: 170
+  celebrateSize: 150
+  celebrateDuration: 1.2
 --- !u!1 &1074593156
 GameObject:
   m_ObjectHideFlags: 0
@@ -435,6 +439,7 @@ MonoBehaviour:
   boardView: {fileID: 1149303525}
   boardInput: {fileID: 1149303524}
   hud: {fileID: 1055846539}
+  mainMenu: {fileID: 1597670617}
   sfx: {fileID: 1074593160}
   feedback: {fileID: 1074593159}
   tutorialGhost: {fileID: 1149303527}
@@ -442,6 +447,7 @@ MonoBehaviour:
   nextRoundDelay: 0.35
   useFixedSeed: 0
   fixedSeed: 1
+  skipMainMenu: 0
 --- !u!4 &1074593158
 Transform:
   m_ObjectHideFlags: 0
@@ -614,6 +620,76 @@ MonoBehaviour:
   cycle: 3.2
   tapTime: 0.5
   moveTime: 1.5
+--- !u!1 &1597670616
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1597670618}
+  - component: {fileID: 1597670617}
+  m_Layer: 0
+  m_Name: MainMenu
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1597670617
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1597670616}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 140d718ac0c7d4992b0d66e13e98528c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FlowBlast.Game::FlowBlast.Game.MainMenu
+  logo: {fileID: 21300000, guid: 2bbb116175315471b88124c9106c0825, type: 3}
+  playButton: {fileID: 21300000, guid: c220e05a8a0d243e38796077c9ed0cb1, type: 3}
+  settingsButton: {fileID: 21300000, guid: a35c8880cefc741489d9ec6543b3f404, type: 3}
+  font: {fileID: 12800000, guid: 4aaca5ce4b010439b8dd07d22c57ae49, type: 3}
+  background: {r: 0.086, g: 0.063, b: 0.247, a: 1}
+  playTextColor: {r: 0.082, g: 0.451, b: 0.22, a: 1}
+  settingsTextColor: {r: 0.071, g: 0.494, b: 0.616, a: 1}
+  decorationColors:
+  - {r: 0.871, g: 0, b: 0.471, a: 1}
+  - {r: 1, g: 0.541, b: 0.122, a: 1}
+  - {r: 0.098, g: 0.765, b: 0.867, a: 1}
+  - {r: 0.247, g: 0.8, b: 0.361, a: 1}
+  - {r: 0.612, g: 0.361, b: 1, a: 1}
+  - {r: 0.651, g: 0.847, b: 0.173, a: 1}
+  logoY: 0.66
+  playY: 0.37
+  settingsY: 0.255
+  logoWidth: 860
+  buttonWidth: 600
+  labelSize: 96
+  playTilt: 4.8
+  settingsTilt: -4.3
+  logoFloat: 16
+  logoFloatSpeed: 1.3
+  buttonBreathe: 0.025
+  buttonBreatheSpeed: 2.4
+--- !u!4 &1597670618
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1597670616}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -623,3 +699,4 @@ SceneRoots:
   - {fileID: 1074593158}
   - {fileID: 1149303526}
   - {fileID: 1055846538}
+  - {fileID: 1597670618}

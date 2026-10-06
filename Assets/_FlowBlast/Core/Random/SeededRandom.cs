@@ -17,6 +17,12 @@ namespace FlowBlast.Core
             _state = seed;
         }
 
+        /// <summary>
+        /// Ureticinin anlik durumu. new SeededRandom(State) ayni noktadan devam eden bir uretici olusturur
+        /// (kaldigi yerden devam icin).
+        /// </summary>
+        public uint State => _state;
+
         /// <summary>Ham 32-bit deger.</summary>
         public uint NextUInt()
         {

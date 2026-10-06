@@ -646,6 +646,22 @@ namespace FlowBlast.Game
             _popInCells.Clear();
         }
 
+        /// <summary>Tur temizlendi: tahtanin her yerinden turun renginde konfeti.</summary>
+        public void Celebrate()
+        {
+            if (_particles == null || _cells == null)
+                return;
+
+            RoundPalette palette = CurrentPalette;
+            for (int i = 0; i < _cells.Length; i += 2)
+            {
+                Vector2 center = CellCenter(i % _size, i / _size);
+                Color color = (i / 2) % 3 == 0 ? Color.white : palette.light;
+                _particles.Emit(center, color, 3, particleSpeed * 1.3f, particleLifetime * 1.5f, particleSize * 0.9f, particleGravity * 0.6f);
+            }
+            Shake(comboShakeStrength * 0.6f);
+        }
+
         /// <summary>Ekrani kisa sure sallar.</summary>
         public void Shake(float amount)
         {

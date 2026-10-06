@@ -20,6 +20,8 @@ namespace FlowBlast.Core
         private readonly Predicate<CellPos> _tutorialAllow;
         private uint? _pendingSeed;
         private RoundGenerator _generator;
+        private SeededRandom _rng;
+        private readonly ISaveStorage _saves;
         private ReleaseResult _preview;
         private bool _previewDirty = true;
 
@@ -89,11 +91,12 @@ namespace FlowBlast.Core
         public bool IsOver => State != null && State.IsOver;
 
         /// <param name="seed">Verilirse ilk oyun bu seed ile baslar; verilmezse her oyun rastgele seed alir.</param>
-        public GameSession(GameConfig config = null, IScoreStorage storage = null, uint? seed = null)
+        public GameSession(GameConfig config = null, IScoreStorage storage = null, uint? seed = null, ISaveStorage saves = null)
         {
             Config = config ?? new GameConfig();
             _storage = storage ?? new InMemoryScoreStorage();
             _pendingSeed = seed;
+            _saves = saves;
             _tutorialAllow = IsTutorialCell;
             Best = _storage.LoadBest();
             Last = _storage.LoadLast();
@@ -104,7 +107,8 @@ namespace FlowBlast.Core
         {
             CurrentSeed = seed ?? _pendingSeed ?? CreateRandomSeed();
             _pendingSeed = null;
-            _generator = new RoundGenerator(Config, new SeededRandom(CurrentSeed));
+            _rng = new SeededRandom(CurrentSeed);
+            _generator = new RoundGenerator(Config, _rng);
 
             State = new GameState(Config);
             _path.Clear();
@@ -149,6 +153,7 @@ namespace FlowBlast.Core
             RoundGenerator.ApplyPlan(State, Plan);
             _path.Clear();
             _previewDirty = true;
+            SaveProgress();
 
             RoundStarted?.Invoke();
             Updated?.Invoke();
@@ -216,12 +221,103 @@ namespace FlowBlast.Core
 
             if (result.GameOver)
                 Finish();
+            SaveProgress();
 
             Released?.Invoke(result);
             if (tutorialFinished)
                 TutorialCompleted?.Invoke();
             Updated?.Invoke();
             return result;
+        }
+
+        // ------------------------------------------------------------------
+        // Kaldigi yerden devam
+        // ------------------------------------------------------------------
+
+        /// <summary>Kayitli, devam ettirilebilir bir oyun var mi?</summary>
+        public bool HasSavedGame => _saves != null && GameSnapshot.TryParse(_saves.Load(), out GameSnapshot s) && s.BoardSize == Config.BoardSize;
+
+        /// <summary>
+        /// Kayitli oyunu yukler ve oradan devam eder. Kayit yoksa veya bozuksa false doner (yeni oyun baslatilmali).
+        /// Uygulama tur bitip yeni tur baslamadan kapandiysa, devam ederken yeni tur hemen baslatilir.
+        /// </summary>
+        public bool ContinueSavedGame()
+        {
+            if (_saves == null || !GameSnapshot.TryParse(_saves.Load(), out GameSnapshot snap) || snap.BoardSize != Config.BoardSize)
+                return false;
+
+            CurrentSeed = snap.Seed;
+            _pendingSeed = null;
+            _rng = new SeededRandom(snap.RngState);
+            _generator = new RoundGenerator(Config, _rng);
+
+            State = new GameState(Config)
+            {
+                Budget = snap.Budget,
+                Score = snap.Score,
+                Round = snap.Round,
+                Strokes = snap.Strokes
+            };
+            for (int i = 0; i < snap.Cells.Length; i++)
+                State.Board.Set(i % Config.BoardSize, i / Config.BoardSize, snap.Cells[i]);
+
+            Kind = snap.Kind;
+            Plan = null;
+            _path.Clear();
+            _previewDirty = true;
+            NewBest = false;
+            LastExcess = 0;
+            TutorialActive = false;
+            TutorialStep = 0;
+            Best = _storage.LoadBest();
+            Last = _storage.LoadLast();
+
+            if (State.Board.Count(CellType.Block) == 0)
+            {
+                StartNextRound();
+            }
+            else
+            {
+                RoundStarted?.Invoke();
+                Updated?.Invoke();
+            }
+            return true;
+        }
+
+        /// <summary>Su anki durumun kaydi (oyun baslamadiysa null).</summary>
+        public GameSnapshot CreateSnapshot()
+        {
+            if (State == null || _rng == null)
+                return null;
+
+            var cells = new CellType[State.Board.CellCount];
+            for (int i = 0; i < cells.Length; i++)
+                cells[i] = State.Board.Get(i % Config.BoardSize, i / Config.BoardSize);
+
+            return new GameSnapshot
+            {
+                Seed = CurrentSeed,
+                RngState = _rng.State,
+                Round = State.Round,
+                Budget = State.Budget,
+                Score = State.Score,
+                Strokes = State.Strokes,
+                Kind = Kind,
+                BoardSize = Config.BoardSize,
+                Cells = cells
+            };
+        }
+
+        /// <summary>Durum degistikce cagrilir: oyun bittiyse kaydi siler, tutorial'da kaydetmez.</summary>
+        private void SaveProgress()
+        {
+            if (_saves == null || State == null || TutorialActive)
+                return;
+
+            if (State.IsOver)
+                _saves.Clear();
+            else
+                _saves.Save(CreateSnapshot().Serialize());
         }
 
         /// <summary>Debug: hak ekler (negatif deger hak dusurur).</summary>

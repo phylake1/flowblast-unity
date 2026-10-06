@@ -6,7 +6,8 @@ namespace FlowBlast.Game
 {
     /// <summary>
     /// Oyunun baslangic noktasi (composition root). Sahnede tek bir nesnede durur;
-    /// oturumu olusturur, tahta, girdi ve arayuzu birbirine baglar ve tur gecislerini yonetir.
+    /// oturumu olusturur, tahta, girdi, arayuz, ses ve acilis ekranini birbirine baglar ve akisi yonetir:
+    ///   Acilis ekrani -> BASLA -> (ilk sefer) tutorial / (kayit varsa) kaldigi yerden devam / yeni oyun.
     /// </summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
@@ -16,6 +17,7 @@ namespace FlowBlast.Game
         [SerializeField] private BoardView boardView;
         [SerializeField] private BoardInput boardInput;
         [SerializeField] private GameHud hud;
+        [SerializeField] private MainMenu mainMenu;
         [Tooltip("Bos birakilirsa bu nesneye otomatik eklenir.")]
         [SerializeField] private SfxPlayer sfx;
         [Tooltip("Bos birakilirsa bu nesneye otomatik eklenir.")]
@@ -25,18 +27,25 @@ namespace FlowBlast.Game
 
         [Header("Oyun")]
         [SerializeField] private bool startWithTutorial;
-        [Tooltip("Tur tamamlaninca yeni tura gecmeden once beklenen sure (saniye).")]
+        [Tooltip("Tur tamamlaninca yeni tura gecmeden once beklenen en kisa sure (saniye). Kutlama yazisi varsa onu bekler.")]
         [SerializeField, Min(0f)] private float nextRoundDelay = 0.35f;
 
         [Header("Test")]
         [Tooltip("Acikken oyun hep ayni seed ile baslar; bir hatayi tekrar oynatmak icin.")]
         [SerializeField] private bool useFixedSeed;
         [SerializeField] private uint fixedSeed = 1;
+        [Tooltip("Acikken acilis ekrani atlanir, oyun dogrudan baslar (hizli test icin).")]
+        [SerializeField] private bool skipMainMenu;
+
+        private const string TutorialDoneKey = "flowblast.tutorialDone";
 
         private GameSession _session;
         private bool _transitioning;
+        private bool _gameStarted;
 
         public GameSession Session => _session;
+
+        private static bool TutorialDone => PlayerPrefs.GetInt(TutorialDoneKey, 0) == 1;
 
         private void Start()
         {
@@ -49,7 +58,7 @@ namespace FlowBlast.Game
             Application.targetFrameRate = 60;
 
             _session = new GameSession(new GameConfig(), new PlayerPrefsScoreStorage(),
-                useFixedSeed ? fixedSeed : (uint?)null);
+                useFixedSeed ? fixedSeed : (uint?)null, new PlayerPrefsSaveStorage());
 
             boardView.Bind(_session, mainCamera);
             boardInput.Bind(_session, boardView, CanDraw);
@@ -64,6 +73,7 @@ namespace FlowBlast.Game
             if (feedback == null)
                 feedback = gameObject.AddComponent<FeedbackDirector>();
             feedback.Bind(_session, boardView, hud, sfx);
+            feedback.BindMenu(mainMenu);
             Haptics.EnsureAndroidPermission();
 
             if (tutorialGhost == null)
@@ -72,13 +82,16 @@ namespace FlowBlast.Game
                 tutorialGhost = boardView.gameObject.AddComponent<TutorialGhost>();
             tutorialGhost.Bind(_session, boardView, CanDraw);
 
-            _session.TutorialCompleted += OnTutorialCompleted;
-
             boardView.ClearFinished += OnClearFinished;
             boardInput.PressStarted += OnPressStarted;
+            _session.TutorialCompleted += OnTutorialCompleted;
+            mainMenu.PlayPressed += StartPlaying;
+            mainMenu.SettingsPressed += OnMenuSettings;
 
-            // Ilk acilista tutorial otomatik baslar; bitince bir daha gelmez
-            NewGame(startWithTutorial || !TutorialDone);
+            if (skipMainMenu)
+                StartPlaying();
+            else
+                ShowMainMenu();
         }
 
         private void OnDestroy()
@@ -89,16 +102,43 @@ namespace FlowBlast.Game
                 boardInput.PressStarted -= OnPressStarted;
             if (_session != null)
                 _session.TutorialCompleted -= OnTutorialCompleted;
+            if (mainMenu != null)
+            {
+                mainMenu.PlayPressed -= StartPlaying;
+                mainMenu.SettingsPressed -= OnMenuSettings;
+            }
         }
 
-        private const string TutorialDoneKey = "flowblast.tutorialDone";
-
-        private static bool TutorialDone => PlayerPrefs.GetInt(TutorialDoneKey, 0) == 1;
-
-        private void OnTutorialCompleted()
+        public void ShowMainMenu()
         {
-            PlayerPrefs.SetInt(TutorialDoneKey, 1);
-            PlayerPrefs.Save();
+            mainMenu.Show();
+        }
+
+        /// <summary>
+        /// BASLA: suren oyun varsa ona doner; yoksa ilk sefer tutorial, kayit varsa oradan devam, aksi halde yeni oyun.
+        /// </summary>
+        public void StartPlaying()
+        {
+            if (_gameStarted && !_session.IsOver)
+            {
+                mainMenu.Hide();
+                return;
+            }
+
+            if (startWithTutorial || !TutorialDone)
+            {
+                NewGame(true);
+            }
+            else if (!useFixedSeed && _session.ContinueSavedGame())
+            {
+                _gameStarted = true;
+                mainMenu.Hide();
+                Debug.Log($"[FlowBlast] Kayitli oyundan devam ediliyor. Tur {_session.State.Round}, seed {_session.CurrentSeed}");
+            }
+            else
+            {
+                NewGame(false);
+            }
         }
 
         public void NewGame(bool tutorial)
@@ -106,12 +146,26 @@ namespace FlowBlast.Game
             StopAllCoroutines();
             _transitioning = false;
             _session.StartNewGame(tutorial);
+            _gameStarted = true;
+            mainMenu.Hide();
             Debug.Log($"[FlowBlast] Yeni oyun basladi. seed: {_session.CurrentSeed}");
+        }
+
+        private void OnMenuSettings()
+        {
+            hud.OpenSettings(true);
+        }
+
+        private void OnTutorialCompleted()
+        {
+            PlayerPrefs.SetInt(TutorialDoneKey, 1);
+            PlayerPrefs.Save();
         }
 
         private bool CanDraw()
         {
-            return !_transitioning && !boardView.IsBusy && !hud.IsMenuOpen && !hud.IsLessonActive;
+            return _session != null && _session.State != null && !mainMenu.IsVisible
+                   && !_transitioning && !boardView.IsBusy && !hud.IsMenuOpen && !hud.IsLessonActive;
         }
 
         private void OnPressStarted()
@@ -129,7 +183,9 @@ namespace FlowBlast.Game
         private IEnumerator NextRoundAfterDelay()
         {
             _transitioning = true;
-            yield return new WaitForSeconds(nextRoundDelay);
+            yield return null; // arayuz kutlamayi baslatsin, suresini bilelim
+            float wait = Mathf.Max(nextRoundDelay, hud.CelebrationTimeLeft + 0.1f);
+            yield return new WaitForSeconds(wait);
             _transitioning = false;
             _session.StartNextRound();
         }
@@ -140,27 +196,20 @@ namespace FlowBlast.Game
                 mainCamera = Camera.main;
 
             bool ok = true;
-            if (mainCamera == null)
-            {
-                Debug.LogError("[FlowBlast] Kamera bulunamadi. Sahnede 'MainCamera' etiketli bir kamera olmali.", this);
-                ok = false;
-            }
-            if (boardView == null)
-            {
-                Debug.LogError("[FlowBlast] GameBootstrap: 'Board View' alani bos. Inspector'dan Board nesnesini surukle.", this);
-                ok = false;
-            }
-            if (boardInput == null)
-            {
-                Debug.LogError("[FlowBlast] GameBootstrap: 'Board Input' alani bos. Inspector'dan Board nesnesini surukle.", this);
-                ok = false;
-            }
-            if (hud == null)
-            {
-                Debug.LogError("[FlowBlast] GameBootstrap: 'Hud' alani bos. Inspector'dan HUD nesnesini surukle.", this);
-                ok = false;
-            }
+            ok &= Require(mainCamera, "Kamera bulunamadi. Sahnede 'MainCamera' etiketli bir kamera olmali.");
+            ok &= Require(boardView, "'Board View' alani bos. Inspector'dan Board nesnesini surukle.");
+            ok &= Require(boardInput, "'Board Input' alani bos. Inspector'dan Board nesnesini surukle.");
+            ok &= Require(hud, "'Hud' alani bos. Inspector'dan HUD nesnesini surukle.");
+            ok &= Require(mainMenu, "'Main Menu' alani bos. Inspector'dan MainMenu nesnesini surukle.");
             return ok;
+        }
+
+        private bool Require(Object reference, string message)
+        {
+            if (reference != null)
+                return true;
+            Debug.LogError("[FlowBlast] GameBootstrap: " + message, this);
+            return false;
         }
     }
 }
