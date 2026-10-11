@@ -368,6 +368,8 @@ namespace FlowBlast.Game
             AddMenuButton(_menuPanel, "settings.newGame", () => { SetMenuOpen(false); _bootstrap.NewGame(false); });
             AddMenuButton(_menuPanel, "settings.howToPlay", () => { SetMenuOpen(false); _bootstrap.NewGame(true); });
             AddMenuButton(_menuPanel, "settings.mainMenu", () => { SetMenuOpen(false); _bootstrap.ShowMainMenu(); });
+            if (Debug.isDebugBuild)
+                AddMenuButton(_menuPanel, "settings.testCrash", () => { SetMenuOpen(false); FirebaseService.TestCrash(); });
             AddMenuButton(_menuPanel, "settings.close", () => SetMenuOpen(false));
 
             LayoutMenu();

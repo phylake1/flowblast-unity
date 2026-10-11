@@ -40,6 +40,7 @@ namespace FlowBlast.Game
         private const string TutorialDoneKey = "flowblast.tutorialDone";
 
         private GameSession _session;
+        private TelemetryDirector _telemetry;
         private bool _transitioning;
         private bool _gameStarted;
 
@@ -74,6 +75,14 @@ namespace FlowBlast.Game
                 feedback = gameObject.AddComponent<FeedbackDirector>();
             feedback.Bind(_session, boardView, hud, sfx);
             feedback.BindMenu(mainMenu);
+
+            // Olcum ve cokme raporu (Firebase)
+            if (GetComponent<FirebaseService>() == null)
+                gameObject.AddComponent<FirebaseService>();
+            _telemetry = GetComponent<TelemetryDirector>();
+            if (_telemetry == null)
+                _telemetry = gameObject.AddComponent<TelemetryDirector>();
+            _telemetry.Bind(_session);
             Haptics.EnsureAndroidPermission();
 
             if (tutorialGhost == null)
@@ -132,6 +141,7 @@ namespace FlowBlast.Game
             else if (!useFixedSeed && _session.ContinueSavedGame())
             {
                 _gameStarted = true;
+                _telemetry.GameStarted(false, true);
                 mainMenu.Hide();
                 Debug.Log($"[FlowBlast] Kayitli oyundan devam ediliyor. Tur {_session.State.Round}, seed {_session.CurrentSeed}");
             }
@@ -146,6 +156,7 @@ namespace FlowBlast.Game
             StopAllCoroutines();
             _transitioning = false;
             _session.StartNewGame(tutorial);
+            _telemetry.GameStarted(tutorial, false);
             _gameStarted = true;
             mainMenu.Hide();
             Debug.Log($"[FlowBlast] Yeni oyun basladi. seed: {_session.CurrentSeed}");

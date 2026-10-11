@@ -11,7 +11,6 @@ namespace FlowBlast.Game
     ///  - Giris: logo yaylanarak buyur, butonlar sirayla asagidan belirir.
     ///  - Bosta: logo hafifce suzulur, butonlar nefes alir gibi buyuyup kuculur.
     ///  - Basinca: butonlar jole gibi ezilip yaylanir (SquishButton).
-    ///  - Arka planda oyun renklerinde soluk bloklar yavasca yukselir.
     /// Buton yazilari dile gore degisir (Loc); butonlarin kendi egimleriyle ayni aciyla yazilir.
     /// </summary>
     public sealed class MainMenu : MonoBehaviour
@@ -26,12 +25,6 @@ namespace FlowBlast.Game
         [SerializeField] private Color background = new Color(0.086f, 0.063f, 0.247f);
         [SerializeField] private Color playTextColor = new Color(0.082f, 0.451f, 0.22f);
         [SerializeField] private Color settingsTextColor = new Color(0.071f, 0.494f, 0.616f);
-        [SerializeField] private Color[] decorationColors =
-        {
-            new Color(0.871f, 0f, 0.471f), new Color(1f, 0.541f, 0.122f), new Color(0.098f, 0.765f, 0.867f),
-            new Color(0.247f, 0.8f, 0.361f), new Color(0.612f, 0.361f, 1f), new Color(0.651f, 0.847f, 0.173f)
-        };
-
         [Header("Yerlesim (ekranin altindan, yukseklige oran)")]
         [SerializeField, Range(0f, 1f)] private float logoY = 0.66f;
         [SerializeField, Range(0f, 1f)] private float playY = 0.37f;
@@ -70,7 +63,6 @@ namespace FlowBlast.Game
         private RectTransform _logo;
         private MenuButton _play;
         private MenuButton _settings;
-        private readonly List<Decoration> _decorations = new List<Decoration>();
         private float _time;
         private bool _hiding;
 
@@ -82,15 +74,6 @@ namespace FlowBlast.Game
             public float AppearDelay;
             public float Phase;
             public string Key;
-        }
-
-        private sealed class Decoration
-        {
-            public RectTransform Rect;
-            public float Speed;
-            public float Spin;
-            public float Sway;
-            public float Phase;
         }
 
         private void Awake()
@@ -180,8 +163,6 @@ namespace FlowBlast.Game
             Stretch(bg.rectTransform);
             bg.raycastTarget = true; // arkadaki oyuna dokunulmasin
 
-            BuildDecorations();
-
             var logoImage = NewImage("Logo", _root, logo, Color.white);
             logoImage.preserveAspect = true;
             logoImage.raycastTarget = false;
@@ -233,34 +214,6 @@ namespace FlowBlast.Game
             return new MenuButton { Rect = image.rectTransform, Label = label, Squish = squish, AppearDelay = delay, Phase = phase, Key = key };
         }
 
-        private void BuildDecorations()
-        {
-            var rnd = new System.Random(42);
-            Sprite sprite = ShapeSprites.RoundedRect(0.24f);
-            for (int i = 0; i < 14; i++)
-            {
-                Color c = decorationColors[i % decorationColors.Length];
-                c.a = 0.13f;
-                Image img = NewImage("Deco", _root, sprite, c);
-                img.type = Image.Type.Sliced;
-                img.raycastTarget = false;
-                float size = 70f + (float)rnd.NextDouble() * 90f;
-                var rect = img.rectTransform;
-                rect.anchorMin = rect.anchorMax = new Vector2((float)rnd.NextDouble(), (float)rnd.NextDouble());
-                rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.sizeDelta = new Vector2(size, size);
-                rect.localRotation = Quaternion.Euler(0f, 0f, (float)rnd.NextDouble() * 360f);
-                _decorations.Add(new Decoration
-                {
-                    Rect = rect,
-                    Speed = 0.012f + (float)rnd.NextDouble() * 0.02f,
-                    Spin = -20f + (float)rnd.NextDouble() * 40f,
-                    Sway = 10f + (float)rnd.NextDouble() * 25f,
-                    Phase = (float)rnd.NextDouble() * 10f
-                });
-            }
-        }
-
         private void RefreshTexts()
         {
             if (_play == null)
@@ -290,18 +243,8 @@ namespace FlowBlast.Game
 
             AnimateButton(_play);
             AnimateButton(_settings);
-
-            foreach (Decoration d in _decorations)
-            {
-                Vector2 a = d.Rect.anchorMin;
-                a.y += d.Speed * dt;
-                if (a.y > 1.1f)
-                    a.y = -0.1f;
-                d.Rect.anchorMin = d.Rect.anchorMax = a;
-                d.Rect.anchoredPosition = new Vector2(Mathf.Sin(_time * 0.6f + d.Phase) * d.Sway, 0f);
-                d.Rect.localRotation *= Quaternion.Euler(0f, 0f, d.Spin * dt);
-            }
         }
+
 
         private void AnimateButton(MenuButton b)
         {

@@ -1,0 +1,31 @@
+{
+  "project_info": {
+    "project_number": "358021211505",
+    "project_id": "slidepop",
+    "storage_bucket": "slidepop.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:358021211505:ios:fe242cd74dc6d378ce02d0",
+        "android_client_info": {
+          "package_name": "com.phylake1.slidepop"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyA-mLU7ysug37tAhvovtxbVZuyf0R8nlvE"
+        }
+      ],
+      "services": {
+        "analytics_service": {
+          "status": 0
+        },
+        "appinvite_service": {
+          "status": 1
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
