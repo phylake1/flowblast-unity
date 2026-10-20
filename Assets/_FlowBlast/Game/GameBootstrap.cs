@@ -24,6 +24,8 @@ namespace FlowBlast.Game
         [SerializeField] private FeedbackDirector feedback;
         [Tooltip("Bos birakilirsa Board nesnesine otomatik eklenir.")]
         [SerializeField] private TutorialGhost tutorialGhost;
+        [Tooltip("Bos birakilirsa bu nesneye otomatik eklenir.")]
+        [SerializeField] private AdMobService ads;
 
         [Header("Oyun")]
         [SerializeField] private bool startWithTutorial;
@@ -41,6 +43,10 @@ namespace FlowBlast.Game
 
         private GameSession _session;
         private TelemetryDirector _telemetry;
+        private AdPolicy _adPolicy;
+        private bool _adShowing;
+
+        private const string GamesPlayedKey = "flowblast.gamesPlayed";
         private bool _transitioning;
         private bool _gameStarted;
 
@@ -83,6 +89,15 @@ namespace FlowBlast.Game
             if (_telemetry == null)
                 _telemetry = gameObject.AddComponent<TelemetryDirector>();
             _telemetry.Bind(_session);
+
+            // Reklamlar (AdMob) ve gosterim sikligi kurali
+            if (ads == null)
+                ads = GetComponent<AdMobService>();
+            if (ads == null)
+                ads = gameObject.AddComponent<AdMobService>();
+            hud.SetAdService(ads);
+            _adPolicy = new AdPolicy(PlayerPrefs.GetInt(GamesPlayedKey, 0));
+            _session.GameEnded += OnGameEnded;
             Haptics.EnsureAndroidPermission();
 
             if (tutorialGhost == null)
@@ -110,7 +125,10 @@ namespace FlowBlast.Game
             if (boardInput != null)
                 boardInput.PressStarted -= OnPressStarted;
             if (_session != null)
+            {
                 _session.TutorialCompleted -= OnTutorialCompleted;
+                _session.GameEnded -= OnGameEnded;
+            }
             if (mainMenu != null)
             {
                 mainMenu.PlayPressed -= StartPlaying;
@@ -176,13 +194,40 @@ namespace FlowBlast.Game
         private bool CanDraw()
         {
             return _session != null && _session.State != null && !mainMenu.IsVisible
-                   && !_transitioning && !boardView.IsBusy && !hud.IsMenuOpen && !hud.IsLessonActive;
+                   && !_transitioning && !_adShowing && !boardView.IsBusy && !hud.IsMenuOpen && !hud.IsLessonActive;
         }
 
         private void OnPressStarted()
         {
             if (_session.IsOver && CanDraw())
+                RestartAfterGameOver();
+        }
+
+        private void OnGameEnded()
+        {
+            _adPolicy.RecordGameOver();
+            PlayerPrefs.SetInt(GamesPlayedKey, _adPolicy.TotalGamesPlayed);
+            PlayerPrefs.Save();
+        }
+
+        /// <summary>Oyun bitti, oyuncu tekrar oynamak icin dokundu: kural izin veriyorsa once gecis reklami.</summary>
+        private void RestartAfterGameOver()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (!_adPolicy.ShouldShowInterstitial(now) || !ads.IsInterstitialReady)
+            {
                 NewGame(false);
+                return;
+            }
+
+            _adShowing = true;
+            FirebaseService.LogEvent("ad_interstitial_show");
+            ads.ShowInterstitial(() =>
+            {
+                _adPolicy.RecordInterstitialShown(Time.realtimeSinceStartup);
+                _adShowing = false;
+                NewGame(false);
+            });
         }
 
         private void OnClearFinished(ReleaseResult result)

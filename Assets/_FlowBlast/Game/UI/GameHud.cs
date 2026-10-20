@@ -77,6 +77,7 @@ namespace FlowBlast.Game
 
         private GameSession _session;
         private GameBootstrap _bootstrap;
+        private IAdService _ads;
         private BoardView _board;
 
         private RectTransform _canvasRect;
@@ -178,6 +179,12 @@ namespace FlowBlast.Game
             _session = null;
         }
 
+        /// <summary>Reklam servisi: ayarlardaki "Gizlilik secenekleri" butonu icin.</summary>
+        public void SetAdService(IAdService ads)
+        {
+            _ads = ads;
+        }
+
         /// <summary>Ayarlar panelini acar. Ana menuden acildiysa "Ana menu" butonu gizlenir.</summary>
         public void OpenSettings(bool fromMainMenu)
         {
@@ -185,6 +192,8 @@ namespace FlowBlast.Game
             {
                 if (entry.Key == "settings.mainMenu")
                     entry.Rect.gameObject.SetActive(!fromMainMenu);
+                else if (entry.Key == "settings.privacy")
+                    entry.Rect.gameObject.SetActive(_ads != null && _ads.PrivacyOptionsRequired);
             }
             LayoutMenu();
             SetMenuOpen(true);
@@ -368,6 +377,7 @@ namespace FlowBlast.Game
             AddMenuButton(_menuPanel, "settings.newGame", () => { SetMenuOpen(false); _bootstrap.NewGame(false); });
             AddMenuButton(_menuPanel, "settings.howToPlay", () => { SetMenuOpen(false); _bootstrap.NewGame(true); });
             AddMenuButton(_menuPanel, "settings.mainMenu", () => { SetMenuOpen(false); _bootstrap.ShowMainMenu(); });
+            AddMenuButton(_menuPanel, "settings.privacy", () => { SetMenuOpen(false); _ads?.ShowPrivacyOptions(null); });
             if (Debug.isDebugBuild)
                 AddMenuButton(_menuPanel, "settings.testCrash", () => { SetMenuOpen(false); FirebaseService.TestCrash(); });
             AddMenuButton(_menuPanel, "settings.close", () => SetMenuOpen(false));

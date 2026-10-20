@@ -416,6 +416,7 @@ GameObject:
   - component: {fileID: 1074593157}
   - component: {fileID: 1074593160}
   - component: {fileID: 1074593159}
+  - component: {fileID: 1074593161}
   m_Layer: 0
   m_Name: Bootstrap
   m_TagString: Untagged
@@ -443,6 +444,7 @@ MonoBehaviour:
   sfx: {fileID: 1074593160}
   feedback: {fileID: 1074593159}
   tutorialGhost: {fileID: 1149303527}
+  ads: {fileID: 1074593161}
   startWithTutorial: 0
   nextRoundDelay: 0.35
   useFixedSeed: 0
@@ -499,6 +501,23 @@ MonoBehaviour:
   clickClip: {fileID: 0}
   tickScale: 00000000020000000400000007000000090000000c0000000e00000010000000130000001500000018000000
   tickVolume: 0.55
+--- !u!114 &1074593161
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1074593156}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 160cb303f2f2847089d7bcd1a513e82e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FlowBlast.Game::FlowBlast.Game.AdMobService
+  androidRewardedId: ca-app-pub-1352463034607110/7354613853
+  iosRewardedId: ca-app-pub-1352463034607110/4233626498
+  androidInterstitialId: ca-app-pub-1352463034607110/9054533321
+  iosInterstitialId: ca-app-pub-1352463034607110/9886153289
+  forceTestAds: 0
 --- !u!1 &1149303523
 GameObject:
   m_ObjectHideFlags: 0
@@ -656,13 +675,6 @@ MonoBehaviour:
   background: {r: 0.086, g: 0.063, b: 0.247, a: 1}
   playTextColor: {r: 0.082, g: 0.451, b: 0.22, a: 1}
   settingsTextColor: {r: 0.071, g: 0.494, b: 0.616, a: 1}
-  decorationColors:
-  - {r: 0.871, g: 0, b: 0.471, a: 1}
-  - {r: 1, g: 0.541, b: 0.122, a: 1}
-  - {r: 0.098, g: 0.765, b: 0.867, a: 1}
-  - {r: 0.247, g: 0.8, b: 0.361, a: 1}
-  - {r: 0.612, g: 0.361, b: 1, a: 1}
-  - {r: 0.651, g: 0.847, b: 0.173, a: 1}
   logoY: 0.66
   playY: 0.37
   settingsY: 0.255

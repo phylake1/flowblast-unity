@@ -87,6 +87,23 @@ namespace FlowBlast.Game
             Run(() => FirebaseAnalytics.SetUserProperty(name, value));
         }
 
+        /// <summary>
+        /// Oyuncunun gizlilik secimini Analytics'e iletir (Google Consent Mode).
+        /// Izin verilmeyen alanlarda Analytics tanimlayici kullanmaz, sadece kisitli/anonim veri gonderir.
+        /// </summary>
+        public static void SetConsent(bool analyticsStorage, bool adStorage, bool adUserData, bool adPersonalization)
+        {
+            var consent = new Dictionary<ConsentType, ConsentStatus>
+            {
+                { ConsentType.AnalyticsStorage, analyticsStorage ? ConsentStatus.Granted : ConsentStatus.Denied },
+                { ConsentType.AdStorage, adStorage ? ConsentStatus.Granted : ConsentStatus.Denied },
+                { ConsentType.AdUserData, adUserData ? ConsentStatus.Granted : ConsentStatus.Denied },
+                { ConsentType.AdPersonalization, adPersonalization ? ConsentStatus.Granted : ConsentStatus.Denied }
+            };
+            Run(() => FirebaseAnalytics.SetConsent(consent));
+        }
+
+
         // ------------------------------------------------------------------
         // Crashlytics
         // ------------------------------------------------------------------
