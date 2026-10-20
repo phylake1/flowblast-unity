@@ -86,6 +86,7 @@ namespace FlowBlast.Game
             ["settings.howToPlay"] = new[] { "Nasıl oynanır", "How to play" },
             ["settings.mainMenu"] = new[] { "Ana menü", "Main menu" },
             ["settings.close"] = new[] { "Kapat", "Close" },
+            ["settings.privacyPolicy"] = new[] { "Gizlilik politikası", "Privacy policy" },
             ["settings.privacy"] = new[] { "Gizlilik seçenekleri", "Privacy options" },
             ["settings.testCrash"] = new[] { "Test: Çökme", "Test: Crash" },
 

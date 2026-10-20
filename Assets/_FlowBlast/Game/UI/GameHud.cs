@@ -186,6 +186,9 @@ namespace FlowBlast.Game
         }
 
         /// <summary>Ayarlar panelini acar. Ana menuden acildiysa "Ana menu" butonu gizlenir.</summary>
+        /// <summary>Herkese gorunen gizlilik politikasi (Apple 5.1.1 ve Google Play bunu uygulama icinde istiyor).</summary>
+        private const string PrivacyPolicyUrl = "https://slidepop.app/privacy";
+
         public void OpenSettings(bool fromMainMenu)
         {
             foreach (MenuEntry entry in _menuButtons)
@@ -377,6 +380,7 @@ namespace FlowBlast.Game
             AddMenuButton(_menuPanel, "settings.newGame", () => { SetMenuOpen(false); _bootstrap.NewGame(false); });
             AddMenuButton(_menuPanel, "settings.howToPlay", () => { SetMenuOpen(false); _bootstrap.NewGame(true); });
             AddMenuButton(_menuPanel, "settings.mainMenu", () => { SetMenuOpen(false); _bootstrap.ShowMainMenu(); });
+            AddMenuButton(_menuPanel, "settings.privacyPolicy", () => { SetMenuOpen(false); Application.OpenURL(PrivacyPolicyUrl); });
             AddMenuButton(_menuPanel, "settings.privacy", () => { SetMenuOpen(false); _ads?.ShowPrivacyOptions(null); });
             if (Debug.isDebugBuild)
                 AddMenuButton(_menuPanel, "settings.testCrash", () => { SetMenuOpen(false); FirebaseService.TestCrash(); });
