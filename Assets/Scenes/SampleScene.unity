@@ -522,6 +522,7 @@ MonoBehaviour:
   resetConsentOnLaunch: 0
   consentTestDeviceIds:
   - E42084B8-BA1F-4A46-9532-2EAA849A2BA9
+  - E10DD87E-28ED-402A-A5CB-471C0B847CE7
 --- !u!1 &1149303523
 GameObject:
   m_ObjectHideFlags: 0
