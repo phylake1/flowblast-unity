@@ -518,6 +518,10 @@ MonoBehaviour:
   androidInterstitialId: ca-app-pub-1352463034607110/9054533321
   iosInterstitialId: ca-app-pub-1352463034607110/9886153289
   forceTestAds: 0
+  debugAsEea: 1
+  resetConsentOnLaunch: 0
+  consentTestDeviceIds:
+  - E42084B8-BA1F-4A46-9532-2EAA849A2BA9
 --- !u!1 &1149303523
 GameObject:
   m_ObjectHideFlags: 0
