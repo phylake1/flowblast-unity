@@ -67,23 +67,40 @@ namespace FlowBlast.Core.Tests
         }
 
         [Test]
-        public void Generation_IgnoresPlayerBudget()
+        public void FlawlessPlayer_IsNeverStuck_EveryRoundSolvableWithCurrentBudget()
         {
-            var rich = new GameSession(V2(), seed: 77);
-            var poor = new GameSession(V2(), seed: 77);
-            rich.StartNewGame();
-            poor.StartNewGame();
+            for (uint seed = 1; seed <= 20; seed++)
+            {
+                var s = new GameSession(V2(), seed: seed);
+                s.StartNewGame();
 
-            CollectionAssert.AreEqual(rich.Plan.Blocks, poor.Plan.Blocks);
+                for (int round = 1; round <= 60; round++)
+                {
+                    Assert.LessOrEqual(s.Plan.RequiredBudget, s.State.Budget, $"seed {seed} tur {round}");
+                    List<ReleaseResult> results = PlayPlan(s);
+                    Assert.IsFalse(s.IsOver, $"seed {seed} tur {round}: hatasiz oyuncu elendi");
+                    Assert.IsTrue(results[results.Count - 1].RoundComplete, $"seed {seed} tur {round} bitmedi");
+                    Assert.GreaterOrEqual(s.State.Budget, 1);
+                    s.StartNextRound();
+                }
+            }
+        }
 
-            rich.AddBudget(50);
-            PlayPlan(rich);
-            PlayPlan(poor);
-            Assert.IsFalse(poor.IsOver);
+        [Test]
+        public void LateRounds_DrainBudget()
+        {
+            var s = new GameSession(V2(), seed: 4);
+            s.StartNewGame();
+            s.AddBudget(30);
 
-            rich.StartNextRound();
-            poor.StartNextRound();
-            CollectionAssert.AreEqual(rich.Plan.Blocks, poor.Plan.Blocks);
+            int startBudget = s.State.Budget;
+            for (int round = 1; round <= 40; round++)
+            {
+                PlayPlan(s);
+                s.StartNextRound();
+            }
+
+            Assert.Less(s.State.Budget, startBudget, "zorluk egrisi hakki eritmeli");
         }
 
         [Test]
@@ -189,6 +206,21 @@ namespace FlowBlast.Core.Tests
             Assert.AreEqual(AlgorithmVersion.V2, parsed.Algorithm);
             Assert.AreEqual(7, parsed.ComboStreak);
             Assert.AreEqual(1, parsed.ComboStep);
+        }
+
+        [Test]
+        public void ComboMultiplier_FollowsStreak()
+        {
+            var s = new GameSession(V2(), seed: 8);
+            s.StartNewGame();
+            s.AddBudget(50);
+            Assert.AreEqual(1.0, s.ComboMultiplier, 1e-9);
+
+            PlayPlan(s);
+            s.StartNextRound();
+            PlayPlan(s);
+
+            Assert.AreEqual(1.0 + 0.5 * (s.ComboStreak - 1), s.ComboMultiplier, 1e-9);
         }
 
         [Test]

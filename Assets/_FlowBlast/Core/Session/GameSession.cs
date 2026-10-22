@@ -60,6 +60,9 @@ namespace FlowBlast.Core
         /// <summary>V2: su anki kombo serisi (V1'de 0).</summary>
         public int ComboStreak => _combo?.Streak ?? 0;
 
+        /// <summary>V2: su anki seri carpani (x1, x1.5, x2...). V1'de 1.</summary>
+        public double ComboMultiplier => _combo != null ? _combo.StreakMultiplier(_combo.Streak) : 1.0;
+
         /// <summary>V2: siradaki bonus hak esigi; esik kalmadiysa veya V1'de -1.</summary>
         public int NextComboThreshold => IsV2 && _combo != null ? _combo.NextThreshold : -1;
 
@@ -155,7 +158,8 @@ namespace FlowBlast.Core
         /// <summary>
         /// Sonraki turu baslatir ve bloklari yerlestirir.
         /// V1: hak tavanini uygular, tur sirasindaki zorluga gore plan uretir.
-        /// V2: hak tavani yok; maliyet egrisinden hedef maliyet ve cizgi sayisi alir. Oyuncunun hakkina bakilmaz.
+        /// V2: hak tavani yok; maliyet egrisinden hedef maliyet ve cizgi sayisi alir. Tur o anki hakla her zaman
+        /// cozulebilir dogar (hedef maliyet en fazla hak - 1); oyunu bitiren oyuncunun hatalaridir.
         /// </summary>
         public void StartNextRound()
         {
@@ -170,7 +174,7 @@ namespace FlowBlast.Core
                 LastExcess = 0;
                 int target = CostCurve.TargetCost(next, Config, _rng);
                 int strokes = CostCurve.StrokesFor(next, Config, _rng);
-                Plan = _generatorV2.Generate(State.Board, next, target, strokes);
+                Plan = _generatorV2.Generate(State.Board, next, target, strokes, State.Budget);
                 Kind = Plan.Kind;
             }
             else

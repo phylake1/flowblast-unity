@@ -7,6 +7,9 @@ namespace FlowBlast.Core.Tests
     {
         private readonly GameConfig _config = new GameConfig { Algorithm = AlgorithmVersion.V2 };
 
+        /// <summary>Hak sinirinin devreye girmedigi testler icin bol hak.</summary>
+        private int Plenty => _config.V2VirtualBudget;
+
         private static Board RandomRocks(uint seed, int count)
         {
             var rng = new SeededRandom(seed);
@@ -39,7 +42,7 @@ namespace FlowBlast.Core.Tests
                 {
                     Board board = RandomRocks(seed * 31 + (uint)round, round % 7);
                     int target = CostCurve.TargetCost(round, _config, new SeededRandom(seed + (uint)round));
-                    RoundPlan plan = gen.Generate(board, round, target, CostCurve.StrokesFor(round, _config, new SeededRandom(seed)));
+                    RoundPlan plan = gen.Generate(board, round, target, CostCurve.StrokesFor(round, _config, new SeededRandom(seed)), Plenty);
 
                     Board start = plan.ClearRocks ? new Board() : board;
                     PlanStats? stats = PlanSimulator.Simulate(start, _config.V2VirtualBudget, plan, _config);
@@ -61,7 +64,7 @@ namespace FlowBlast.Core.Tests
                 for (int round = 1; round <= 30; round++)
                 {
                     int target = CostCurve.TargetCost(round, _config, rng);
-                    RoundPlan plan = gen.Generate(new Board(), round, target, CostCurve.StrokesFor(round, _config, rng));
+                    RoundPlan plan = gen.Generate(new Board(), round, target, CostCurve.StrokesFor(round, _config, rng), Plenty);
                     total++;
                     int miss = System.Math.Abs(plan.NetCost - target);
                     if (miss == 0) exact++;
@@ -82,7 +85,7 @@ namespace FlowBlast.Core.Tests
                 var rng = new SeededRandom(seed);
                 var gen = new RoundGeneratorV2(_config, rng);
                 int round = 5 + (int)(seed % 20);
-                RoundPlan plan = gen.Generate(new Board(), round, CostCurve.TargetCost(round, _config, rng), 3);
+                RoundPlan plan = gen.Generate(new Board(), round, CostCurve.TargetCost(round, _config, rng), 3, Plenty);
 
                 Assert.IsNotNull(PlanSimulator.Simulate(new Board(), plan.RequiredBudget, plan, _config));
                 if (plan.RequiredBudget > 1)
@@ -106,8 +109,8 @@ namespace FlowBlast.Core.Tests
         [Test]
         public void SameSeed_SamePlan()
         {
-            RoundPlan a = new RoundGeneratorV2(_config, new SeededRandom(99)).Generate(RandomRocks(5, 4), 12, 4, 2);
-            RoundPlan b = new RoundGeneratorV2(_config, new SeededRandom(99)).Generate(RandomRocks(5, 4), 12, 4, 2);
+            RoundPlan a = new RoundGeneratorV2(_config, new SeededRandom(99)).Generate(RandomRocks(5, 4), 12, 4, 2, Plenty);
+            RoundPlan b = new RoundGeneratorV2(_config, new SeededRandom(99)).Generate(RandomRocks(5, 4), 12, 4, 2, Plenty);
 
             CollectionAssert.AreEqual(a.Blocks, b.Blocks);
             Assert.AreEqual(a.Strokes.Count, b.Strokes.Count);
@@ -121,13 +124,13 @@ namespace FlowBlast.Core.Tests
             var rng = new SeededRandom(3);
             var gen = new RoundGeneratorV2(_config, rng);
 
-            RoundPlan early = gen.Generate(new Board(), 1, CostCurve.TargetCost(1, _config, rng), 1);
+            RoundPlan early = gen.Generate(new Board(), 1, CostCurve.TargetCost(1, _config, rng), 1, Plenty);
             Assert.AreEqual(1, early.Strokes.Count);
 
             int split = 0;
             for (int i = 0; i < 30; i++)
             {
-                RoundPlan late = gen.Generate(new Board(), 20, CostCurve.TargetCost(20, _config, rng), 3);
+                RoundPlan late = gen.Generate(new Board(), 20, CostCurve.TargetCost(20, _config, rng), 3, Plenty);
                 if (late.Strokes.Count >= 2) split++;
             }
             Assert.GreaterOrEqual(split, 27);
@@ -140,7 +143,7 @@ namespace FlowBlast.Core.Tests
             for (uint seed = 1; seed <= 100; seed++)
             {
                 var gen = new RoundGeneratorV2(_config, new SeededRandom(seed));
-                RoundPlan plan = gen.Generate(RandomRocks(seed + 1000, 5), 8, 2, 2);
+                RoundPlan plan = gen.Generate(RandomRocks(seed + 1000, 5), 8, 2, 2, Plenty);
                 total++;
                 if (plan.Rescue)
                 {
@@ -154,11 +157,43 @@ namespace FlowBlast.Core.Tests
         }
 
         [Test]
-        public void NeverUsesPlayerBudget_PlanCanCostMoreThanStartBudget()
+        public void NeverBornUnsolvable_PlanAlwaysFitsPlayersBudget()
         {
-            var rng = new SeededRandom(11);
-            var gen = new RoundGeneratorV2(_config, rng);
-            RoundPlan plan = gen.Generate(new Board(), 40, 9, 3);
+            for (uint seed = 1; seed <= 40; seed++)
+            {
+                for (int budget = 1; budget <= 8; budget++)
+                {
+                    Board board = RandomRocks(seed * 7 + (uint)budget, (int)(seed % 6));
+                    var gen = new RoundGeneratorV2(_config, new SeededRandom(seed));
+                    RoundPlan plan = gen.Generate(board, 30, 9, 3, budget);
+
+                    Board start = plan.ClearRocks ? new Board() : board;
+                    Assert.IsNotNull(PlanSimulator.Simulate(start, budget, plan, _config), $"seed {seed} hak {budget}");
+                    Assert.LessOrEqual(plan.RequiredBudget, budget);
+                    Assert.LessOrEqual(plan.NetCost, budget - 1);
+                    Assert.LessOrEqual(plan.TargetCost, budget - 1);
+                    Assert.AreEqual(9, plan.CurveCost);
+                    Assert.IsTrue(plan.BudgetCapped);
+                }
+            }
+        }
+
+        [Test]
+        public void CapOnlyLowersTarget_NeverRaisesIt()
+        {
+            var gen = new RoundGeneratorV2(_config, new SeededRandom(5));
+            RoundPlan plan = gen.Generate(new Board(), 3, -2, 1, 20);
+
+            Assert.AreEqual(-2, plan.TargetCost);
+            Assert.AreEqual(-2, plan.CurveCost);
+            Assert.IsFalse(plan.BudgetCapped);
+        }
+
+        [Test]
+        public void PlentyOfBudget_CanAskForMoreThanStartBudget()
+        {
+            var gen = new RoundGeneratorV2(_config, new SeededRandom(11));
+            RoundPlan plan = gen.Generate(new Board(), 40, 9, 3, Plenty);
 
             Assert.Greater(plan.RequiredBudget, _config.StartBudget);
         }
