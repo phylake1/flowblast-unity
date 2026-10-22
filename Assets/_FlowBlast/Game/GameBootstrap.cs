@@ -91,6 +91,12 @@ namespace FlowBlast.Game
             feedback.Bind(_session, boardView, hud, sfx);
             feedback.BindMenu(mainMenu);
 
+            // Tur sonu konfeti / balon efektleri. GameHud'dan sonra baglanmali: onun kutlama yazisini gunceller.
+            CelebrationFx celebration = hud.GetComponent<CelebrationFx>();
+            if (celebration == null)
+                celebration = hud.gameObject.AddComponent<CelebrationFx>();
+            celebration.Bind(_session, boardView, hud, sfx);
+
             // Olcum ve cokme raporu (Firebase)
             if (GetComponent<FirebaseService>() == null)
                 gameObject.AddComponent<FirebaseService>();
