@@ -38,6 +38,9 @@ namespace FlowBlast.Game
         [SerializeField] private uint fixedSeed = 1;
         [Tooltip("Acikken acilis ekrani atlanir, oyun dogrudan baslar (hizli test icin).")]
         [SerializeField] private bool skipMainMenu;
+        [Tooltip("Oyun algoritmasi. V1 = eski kurallar, V2 = algoritma-v2 (maliyet egrisi, hak tavani yok, kombo ve bonus hak). " +
+                 "Degistirince kayitli oyun devam ettirilmez, yeni oyun baslar.")]
+        [SerializeField] private AlgorithmVersion algorithm = AlgorithmVersion.V1;
 
         private const string TutorialDoneKey = "flowblast.tutorialDone";
 
@@ -64,7 +67,7 @@ namespace FlowBlast.Game
 
             Application.targetFrameRate = 60;
 
-            _session = new GameSession(new GameConfig(), new PlayerPrefsScoreStorage(),
+            _session = new GameSession(new GameConfig { Algorithm = algorithm }, new PlayerPrefsScoreStorage(),
                 useFixedSeed ? fixedSeed : (uint?)null, new PlayerPrefsSaveStorage());
 
             boardView.Bind(_session, mainCamera);
@@ -177,7 +180,7 @@ namespace FlowBlast.Game
             _telemetry.GameStarted(tutorial, false);
             _gameStarted = true;
             mainMenu.Hide();
-            Debug.Log($"[FlowBlast] Yeni oyun basladi. seed: {_session.CurrentSeed}");
+            Debug.Log($"[FlowBlast] Yeni oyun basladi. algoritma: {_session.Config.Algorithm}, seed: {_session.CurrentSeed}");
         }
 
         private void OnMenuSettings()
