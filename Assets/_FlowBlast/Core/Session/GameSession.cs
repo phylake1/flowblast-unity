@@ -10,6 +10,10 @@ namespace FlowBlast.Core
     ///  - Cikti: olaylar (Updated, RoundStarted, Released, GameEnded, Tutorial*) ve okunabilir durum.
     /// Tur gecisini otomatik yapmaz: gorsel katman patlama animasyonlari bitince StartNextRound cagirir.
     ///
+    /// Algoritma Config.Algorithm ile secilir:
+    ///  - V1: kolay/orta/zor dongusu + hak tavani (web prototipiyle ayni).
+    ///  - V2: maliyet egrisi (CostCurve) + RoundGeneratorV2, hak tavani yok, kombo serisi ve bonus hak (ComboTracker).
+    ///
     /// Tutorial: egitim turunun 3 cizgisi sirayla ogretilir. Tutorial surerken sadece o adimin hedef
     /// hucreleri cizilebilir; yol hedefin tamamini kapsamadan birakilirsa hak harcanmaz, cizgi iptal olur.
     /// </summary>
@@ -20,6 +24,8 @@ namespace FlowBlast.Core
         private readonly Predicate<CellPos> _tutorialAllow;
         private uint? _pendingSeed;
         private RoundGenerator _generator;
+        private RoundGeneratorV2 _generatorV2;
+        private ComboTracker _combo;
         private SeededRandom _rng;
         private readonly ISaveStorage _saves;
         private ReleaseResult _preview;
@@ -48,11 +54,20 @@ namespace FlowBlast.Core
         public RoundPlan Plan { get; private set; }
         public RoundKind Kind { get; private set; }
 
+        /// <summary>V2 kurallari mi kullaniliyor?</summary>
+        public bool IsV2 => Config.Algorithm == AlgorithmVersion.V2;
+
+        /// <summary>V2: su anki kombo serisi (V1'de 0).</summary>
+        public int ComboStreak => _combo?.Streak ?? 0;
+
+        /// <summary>V2: siradaki bonus hak esigi; esik kalmadiysa veya V1'de -1.</summary>
+        public int NextComboThreshold => IsV2 && _combo != null ? _combo.NextThreshold : -1;
+
         /// <summary>Su an cizilmekte olan yol.</summary>
         public IReadOnlyList<CellPos> CurrentPath => _path.Cells;
 
         /// <summary>
-        /// Cizilen yol simdi birakilsa ne olacagi (patlayacak hatlar, geri kazanilacak hak).
+        /// Cizilen yol simdi birakilsa ne olacagi (patlayacak hatlar, geri kazanilacak hak; V2'de bonus hak dahil).
         /// Yol bossa null. Gercek durumu degistirmez.
         /// </summary>
         public ReleaseResult Preview
@@ -61,7 +76,9 @@ namespace FlowBlast.Core
             {
                 if (_previewDirty)
                 {
-                    _preview = State == null || _path.IsEmpty ? null : ReleasePreview.Compute(State, _path.Cells);
+                    _preview = State == null || _path.IsEmpty
+                        ? null
+                        : ReleasePreview.Compute(State, _path.Cells, IsV2 ? _combo : null);
                     _previewDirty = false;
                 }
                 return _preview;
@@ -85,7 +102,7 @@ namespace FlowBlast.Core
         public IReadOnlyList<CellPos> TutorialTarget =>
             TutorialActive && Plan != null && TutorialStep < Plan.Strokes.Count ? Plan.Strokes[TutorialStep] : null;
 
-        /// <summary>Son tur gecisinde tavana takilip puana cevrilen hak.</summary>
+        /// <summary>Son tur gecisinde tavana takilip puana cevrilen hak (V2'de her zaman 0).</summary>
         public int LastExcess { get; private set; }
 
         public bool IsOver => State != null && State.IsOver;
@@ -107,8 +124,8 @@ namespace FlowBlast.Core
         {
             CurrentSeed = seed ?? _pendingSeed ?? CreateRandomSeed();
             _pendingSeed = null;
-            _rng = new SeededRandom(CurrentSeed);
-            _generator = new RoundGenerator(Config, _rng);
+            CreateGenerators(new SeededRandom(CurrentSeed));
+            _combo = new ComboTracker(Config);
 
             State = new GameState(Config);
             _path.Clear();
@@ -136,7 +153,9 @@ namespace FlowBlast.Core
         }
 
         /// <summary>
-        /// Sonraki turu baslatir: hak tavanini uygular, zorluga gore yeni plan uretir, bloklari yerlestirir.
+        /// Sonraki turu baslatir ve bloklari yerlestirir.
+        /// V1: hak tavanini uygular, tur sirasindaki zorluga gore plan uretir.
+        /// V2: hak tavani yok; maliyet egrisinden hedef maliyet ve cizgi sayisi alir. Oyuncunun hakkina bakilmaz.
         /// </summary>
         public void StartNextRound()
         {
@@ -145,11 +164,23 @@ namespace FlowBlast.Core
             // Tutorial sadece egitim turunu kapsar
             TutorialActive = false;
 
-            // Zorluk tur sirasina bagli: kolay -> orta -> zor, ilerledikce sikisir.
             int next = State.Round + 1;
-            LastExcess = Difficulty.ApplyCeiling(State, next);
-            Kind = Difficulty.KindForRound(next, Config);
-            Plan = _generator.Generate(State.Board, State.Budget, Kind, next);
+            if (IsV2)
+            {
+                LastExcess = 0;
+                int target = CostCurve.TargetCost(next, Config, _rng);
+                int strokes = CostCurve.StrokesFor(next, Config, _rng);
+                Plan = _generatorV2.Generate(State.Board, next, target, strokes);
+                Kind = Plan.Kind;
+            }
+            else
+            {
+                // Zorluk tur sirasina bagli: kolay -> orta -> zor, ilerledikce sikisir.
+                LastExcess = Difficulty.ApplyCeiling(State, next);
+                Kind = Difficulty.KindForRound(next, Config);
+                Plan = _generator.Generate(State.Board, State.Budget, Kind, next);
+            }
+
             RoundGenerator.ApplyPlan(State, Plan);
             _path.Clear();
             _previewDirty = true;
@@ -207,6 +238,8 @@ namespace FlowBlast.Core
             }
 
             ReleaseResult result = ReleaseResolver.Resolve(State, path);
+            if (IsV2)
+                _combo.Apply(State, result);
 
             bool tutorialFinished = false;
             if (TutorialActive)
@@ -234,22 +267,23 @@ namespace FlowBlast.Core
         // Kaldigi yerden devam
         // ------------------------------------------------------------------
 
-        /// <summary>Kayitli, devam ettirilebilir bir oyun var mi?</summary>
-        public bool HasSavedGame => _saves != null && GameSnapshot.TryParse(_saves.Load(), out GameSnapshot s) && s.BoardSize == Config.BoardSize;
+        /// <summary>Kayitli, devam ettirilebilir bir oyun var mi? (Baska algoritmayla oynanmis kayit sayilmaz.)</summary>
+        public bool HasSavedGame => _saves != null && GameSnapshot.TryParse(_saves.Load(), out GameSnapshot s) && IsCompatible(s);
 
         /// <summary>
-        /// Kayitli oyunu yukler ve oradan devam eder. Kayit yoksa veya bozuksa false doner (yeni oyun baslatilmali).
+        /// Kayitli oyunu yukler ve oradan devam eder. Kayit yoksa, bozuksa veya baska algoritmaya aitse
+        /// false doner (yeni oyun baslatilmali).
         /// Uygulama tur bitip yeni tur baslamadan kapandiysa, devam ederken yeni tur hemen baslatilir.
         /// </summary>
         public bool ContinueSavedGame()
         {
-            if (_saves == null || !GameSnapshot.TryParse(_saves.Load(), out GameSnapshot snap) || snap.BoardSize != Config.BoardSize)
+            if (_saves == null || !GameSnapshot.TryParse(_saves.Load(), out GameSnapshot snap) || !IsCompatible(snap))
                 return false;
 
             CurrentSeed = snap.Seed;
             _pendingSeed = null;
-            _rng = new SeededRandom(snap.RngState);
-            _generator = new RoundGenerator(Config, _rng);
+            CreateGenerators(new SeededRandom(snap.RngState));
+            _combo = new ComboTracker(Config, snap.ComboStreak, snap.ComboStep);
 
             State = new GameState(Config)
             {
@@ -304,7 +338,10 @@ namespace FlowBlast.Core
                 Strokes = State.Strokes,
                 Kind = Kind,
                 BoardSize = Config.BoardSize,
-                Cells = cells
+                Cells = cells,
+                Algorithm = Config.Algorithm,
+                ComboStreak = _combo?.Streak ?? 0,
+                ComboStep = _combo?.BonusStep ?? 0
             };
         }
 
@@ -346,6 +383,18 @@ namespace FlowBlast.Core
 
             State.Round -= 1;
             StartNextRound();
+        }
+
+        private void CreateGenerators(SeededRandom rng)
+        {
+            _rng = rng;
+            _generator = new RoundGenerator(Config, _rng);
+            _generatorV2 = new RoundGeneratorV2(Config, _rng);
+        }
+
+        private bool IsCompatible(GameSnapshot s)
+        {
+            return s.BoardSize == Config.BoardSize && s.Algorithm == Config.Algorithm;
         }
 
         private bool IsTutorialCell(CellPos pos)

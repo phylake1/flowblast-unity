@@ -9,6 +9,7 @@ namespace FlowBlast.Core
     /// Devam eden bir oyunun kaydi: tahta, hak, puan, tur ve rastgele sayi ureticisinin anlik durumu.
     /// Ureticinin durumu da saklandigi icin devam eden oyun, hic kapanmamis gibi ayni turlarla surer.
     /// Basit "anahtar=deger;" metni olarak saklanir; surum numarasi ileride bicim degisirse eski kayitlari ayirt etmek icin.
+    /// V2 alanlari (algo, streak, cstep) istege baglidir: eksikse V1 ve 0 kabul edilir, eski kayitlar bozulmaz.
     /// </summary>
     public sealed class GameSnapshot
     {
@@ -24,6 +25,15 @@ namespace FlowBlast.Core
         public int BoardSize;
         public CellType[] Cells;
 
+        /// <summary>Kaydin hangi algoritmayla oynandigi.</summary>
+        public AlgorithmVersion Algorithm;
+
+        /// <summary>V2: kombo serisi.</summary>
+        public int ComboStreak;
+
+        /// <summary>V2: bu seride gecilen kombo esigi sayisi.</summary>
+        public int ComboStep;
+
         public string Serialize()
         {
             var sb = new StringBuilder(128);
@@ -36,6 +46,13 @@ namespace FlowBlast.Core
             Append(sb, "strokes", Strokes.ToString(CultureInfo.InvariantCulture));
             Append(sb, "kind", ((int)Kind).ToString(CultureInfo.InvariantCulture));
             Append(sb, "size", BoardSize.ToString(CultureInfo.InvariantCulture));
+
+            if (Algorithm != AlgorithmVersion.V1)
+            {
+                Append(sb, "algo", ((int)Algorithm).ToString(CultureInfo.InvariantCulture));
+                Append(sb, "streak", ComboStreak.ToString(CultureInfo.InvariantCulture));
+                Append(sb, "cstep", ComboStep.ToString(CultureInfo.InvariantCulture));
+            }
 
             var cells = new StringBuilder(Cells.Length);
             foreach (CellType c in Cells)
@@ -73,6 +90,18 @@ namespace FlowBlast.Core
             if (kind < 0 || kind > (int)RoundKind.Hard || s.BoardSize <= 0 || s.Round < 1 || s.Budget < 1 || s.Score < 0)
                 return false;
             s.Kind = (RoundKind)kind;
+
+            // Istege bagli V2 alanlari
+            if (values.ContainsKey("algo"))
+            {
+                if (!TryInt(values, "algo", out int algo) || algo < 0 || algo > (int)AlgorithmVersion.V2)
+                    return false;
+                s.Algorithm = (AlgorithmVersion)algo;
+            }
+            if (values.ContainsKey("streak") && (!TryInt(values, "streak", out s.ComboStreak) || s.ComboStreak < 0))
+                return false;
+            if (values.ContainsKey("cstep") && (!TryInt(values, "cstep", out s.ComboStep) || s.ComboStep < 0))
+                return false;
 
             if (!values.TryGetValue("cells", out string cells) || cells.Length != s.BoardSize * s.BoardSize)
                 return false;

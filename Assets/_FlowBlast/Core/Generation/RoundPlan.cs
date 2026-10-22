@@ -25,6 +25,23 @@ namespace FlowBlast.Core
         /// </summary>
         public bool Relaxed { get; internal set; }
 
+        // ---------- Sadece V2 ----------
+
+        /// <summary>V2: maliyet egrisinin bu tur icin istedigi net maliyet.</summary>
+        public int TargetCost { get; internal set; }
+
+        /// <summary>V2: niyet edilen cozumun net maliyeti (cizgi uzunluklari - patlayan blok).</summary>
+        public int NetCost { get; internal set; }
+
+        /// <summary>V2: niyet edilen cozumu oynayip sonunda en az 1 hakla kalmak icin gereken en az hak.</summary>
+        public int RequiredBudget { get; internal set; }
+
+        /// <summary>V2: bu tur tahtadaki taslari da temizletmeyi amacliyor mu (kurtarma dalgasi)?</summary>
+        public bool Rescue { get; internal set; }
+
+        /// <summary>V2: niyet edilen cozumle temizlenen tas sayisi.</summary>
+        public int RocksCleared { get; internal set; }
+
         internal RoundPlan(RoundKind kind, IReadOnlyList<CellPos> blocks, IReadOnlyList<IReadOnlyList<CellPos>> strokes)
         {
             Kind = kind;
