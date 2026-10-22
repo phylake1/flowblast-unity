@@ -12,18 +12,22 @@ namespace FlowBlast.Game
     ///  Cizgiye hucre eklendi      tik, cizgi uzadikca nota yukselir  cok hafif tik
     ///  Geri alindi                daha kisik tik                     cok hafif tik
     ///  Birakildi, patlama yok     tok yerlesme sesi                  hafif
-    ///  Satir/sutun patladi        hat basina sirayla pop             orta
-    ///  Kombo                      pop + parlama                      agir, cift vurus
-    ///  Tur tamamlandi             yukselen can arpeji                basari
+    ///  Satir/sutun patladi        hat basina sirayla pop             agir
+    ///  Kombo (2+ hat)             pop + parlama                      agir, uclu vurus
+    ///  Tur tamamlandi             yukselen can arpeji                basari + agir vurus
+    ///  Tahta tamamen bos          yukselen can arpeji                ritmik agir vuruslar + basari
     ///  Oyun bitti                 alcalan uc nota                    hata
     ///  Arayuz butonu              klik                               hafif
     /// </summary>
     public sealed class FeedbackDirector : MonoBehaviour
     {
-        [Tooltip("Kombo'daki ikinci titresim vurusu icin gecikme.")]
+        [Tooltip("Kombo'daki ardisik titresim vuruslari arasindaki sure.")]
         [SerializeField, Min(0f)] private float comboSecondHitDelay = 0.09f;
         [Tooltip("Oyun bitti sesinin patlama/yerlesme sesinden sonra baslama gecikmesi.")]
         [SerializeField, Min(0f)] private float gameOverDelay = 0.3f;
+        [Tooltip("Tahta tamamen bosalinca ritmik vuruslar arasindaki sure.")]
+        [SerializeField, Min(0.02f)] private float allClearBeat = 0.1f;
+        [SerializeField, Min(1)] private int allClearBeats = 4;
 
         private GameSession _session;
         private BoardView _board;
@@ -109,14 +113,11 @@ namespace FlowBlast.Game
                 int lines = result.ClearedRows.Count + result.ClearedColumns.Count;
                 _sfx.Pop(lines, result.IsCombo);
 
+                Haptics.Play(HapticType.Heavy);
                 if (result.IsCombo)
                 {
-                    Haptics.Play(HapticType.Heavy);
                     StartCoroutine(PlayHapticLater(HapticType.Heavy, comboSecondHitDelay));
-                }
-                else
-                {
-                    Haptics.Play(HapticType.Medium);
+                    StartCoroutine(PlayHapticLater(HapticType.Heavy, comboSecondHitDelay * 2f));
                 }
             }
             else
@@ -143,11 +144,39 @@ namespace FlowBlast.Game
 
         private void OnClearFinished(ReleaseResult result)
         {
-            if (result.RoundComplete && !result.GameOver)
+            if (!result.RoundComplete || result.GameOver)
+                return;
+
+            _sfx.Chime();
+
+            bool allClear = false;
+            if (_session != null && _session.State != null)
             {
-                _sfx.Chime();
-                Haptics.Play(HapticType.Success);
+                Board b = _session.State.Board;
+                allClear = b.Count(CellType.Rock) == 0 && b.Count(CellType.Block) == 0;
             }
+
+            if (allClear)
+            {
+                StartCoroutine(AllClearHaptics());
+            }
+            else
+            {
+                Haptics.Play(HapticType.Success);
+                StartCoroutine(PlayHapticLater(HapticType.Heavy, 0.12f));
+            }
+        }
+
+        /// <summary>Tahta tamamen bos: ritmik agir vuruslar, sonunda basari.</summary>
+        private IEnumerator AllClearHaptics()
+        {
+            for (int i = 0; i < allClearBeats; i++)
+            {
+                Haptics.Play(HapticType.Heavy);
+                yield return new WaitForSeconds(allClearBeat);
+            }
+            yield return new WaitForSeconds(allClearBeat * 0.5f);
+            Haptics.Play(HapticType.Success);
         }
 
         /// <summary>Hak anlatiminda sayi degisti: artarken yukselen, azalirken alcalan tik.</summary>
