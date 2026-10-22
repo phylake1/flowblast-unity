@@ -27,8 +27,14 @@ namespace FlowBlast.Core
 
         // ---------- Sadece V2 ----------
 
-        /// <summary>V2: maliyet egrisinin bu tur icin istedigi net maliyet.</summary>
+        /// <summary>V2: uretecinin hedefledigi net maliyet (egrinin istedigi, oyuncunun hakiyla sinirlanmis).</summary>
         public int TargetCost { get; internal set; }
+
+        /// <summary>V2: maliyet egrisinin bu tur icin istedigi net maliyet (sinirlanmadan once).</summary>
+        public int CurveCost { get; internal set; }
+
+        /// <summary>V2: hak yetmedigi icin hedef maliyet egrinin altina cekildi mi?</summary>
+        public bool BudgetCapped { get; internal set; }
 
         /// <summary>V2: niyet edilen cozumun net maliyeti (cizgi uzunluklari - patlayan blok).</summary>
         public int NetCost { get; internal set; }

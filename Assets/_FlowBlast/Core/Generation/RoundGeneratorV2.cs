@@ -10,7 +10,9 @@ namespace FlowBlast.Core
     /// Bir hatta L uzunlukta cizgi ve r tas varsa: net = 2L - hat_boyu + r. Uzun/kivrimli cizgi ve
     /// tasli hat pahali, kisa cizgi ucuzdur. Uretici her cizginin uzunlugunu hedef maliyete gore secer.
     ///
-    /// Oyuncunun hakina hic bakmaz: plan V2VirtualBudget ile dogrulanir. Hak yetmezse oyuncu elenir.
+    /// Tur hicbir zaman cozumsuz dogmaz: plan oyuncunun o anki hakiyla dogrulanir ve hedef maliyet
+    /// en fazla (hak - 1) olur, yani niyet edilen cozumu oynayan oyuncu turu en az 1 hakla bitirir.
+    /// Zorluk egrisi yine yukselir; hakki eriten ve oyunu bitiren, oyuncunun hatalaridir.
     /// Tahtada tas varsa cogu tur taslari da temizletecek sekilde kurulur (kurtarma dalgasi).
     /// </summary>
     public sealed class RoundGeneratorV2
@@ -32,21 +34,26 @@ namespace FlowBlast.Core
 
         /// <summary>
         /// Tahta ve tur icin plan uretir. Hedef maliyet ve cizgi sayisi CostCurve'den gelir.
+        /// Plan verilen hakla cozulebilir olur; hedef maliyet en fazla (hak - 1) alinir.
         /// Mevcut taslarla plan kurulamazsa taslari silen (ClearRocks) bir plan dondurur.
         /// </summary>
-        public RoundPlan Generate(Board grid, int round, int targetCost, int strokeCount)
+        public RoundPlan Generate(Board grid, int round, int targetCost, int strokeCount, int budget)
         {
             if (grid == null) throw new ArgumentNullException(nameof(grid));
             strokeCount = Math.Max(1, strokeCount);
+            budget = Math.Max(1, budget);
+            int target = Math.Min(targetCost, budget - 1);
 
             bool rescue = grid.Count(CellType.Rock) > 0 && _rng.NextDouble() < _config.V2RescueChance;
 
-            RoundPlan plan = Attempt(grid, round, targetCost, strokeCount, rescue, clearRocks: false)
-                             ?? Attempt(new Board(_size, _size), round, targetCost, strokeCount, false, clearRocks: true);
+            RoundPlan plan = Attempt(grid, round, target, strokeCount, budget, rescue, clearRocks: false)
+                             ?? Attempt(new Board(_size, _size), round, target, strokeCount, budget, false, clearRocks: true);
 
             if (plan == null)
-                throw new InvalidOperationException($"V2 tur plani uretilemedi (tur {round}, hedef {targetCost}).");
+                throw new InvalidOperationException($"V2 tur plani uretilemedi (tur {round}, hedef {target}, hak {budget}).");
 
+            plan.CurveCost = targetCost;
+            plan.BudgetCapped = target < targetCost;
             return plan;
         }
 
@@ -62,7 +69,7 @@ namespace FlowBlast.Core
             public int RocksCleared;
         }
 
-        private RoundPlan Attempt(Board baseBoard, int round, int target, int strokeCount, bool rescue, bool clearRocks)
+        private RoundPlan Attempt(Board baseBoard, int round, int target, int strokeCount, int budget, bool rescue, bool clearRocks)
         {
             int maxAttempts = _config.MaxGenerationAttempts;
             int strictUntil = (int)(maxAttempts * 0.6);
@@ -73,7 +80,7 @@ namespace FlowBlast.Core
 
             for (int i = 0; i < maxAttempts; i++)
             {
-                Built b = TryBuild(baseBoard, round, target, strokeCount);
+                Built b = TryBuild(baseBoard, round, target, strokeCount, budget);
                 if (b == null)
                     continue;
 
@@ -106,7 +113,7 @@ namespace FlowBlast.Core
             if (best != null)
                 return Finish(best, target, rescue, clearRocks, relaxed: true);
 
-            Built mercy = Mercy(baseBoard);
+            Built mercy = Mercy(baseBoard, budget);
             return mercy == null ? null : Finish(mercy, target, rescue, clearRocks, relaxed: true);
         }
 
@@ -143,13 +150,13 @@ namespace FlowBlast.Core
             public List<CellPos> Fill;
         }
 
-        private Built TryBuild(Board grid, int round, int target, int strokeCount)
+        private Built TryBuild(Board grid, int round, int target, int strokeCount, int budget)
         {
             var ctx = new Context
             {
                 Work = grid.Clone(),
                 Cleared = new bool[grid.CellCount],
-                Budget = _config.V2VirtualBudget
+                Budget = budget
             };
 
             int remaining = target;
@@ -185,9 +192,10 @@ namespace FlowBlast.Core
 
             var plan = new RoundPlan(CostCurve.KindFor(net), ctx.Blocks, ctx.Strokes);
 
-            // Gercek kurallarla son kontrol (baslangicta dolu hat yok, cizgiler cizilebilir, tum bloklar patliyor)
-            PlanStats? stats = PlanSimulator.Simulate(grid, _config.V2VirtualBudget, plan, _config);
-            if (stats == null || _config.V2VirtualBudget - stats.Value.FinalBudget != net)
+            // Gercek kurallarla, oyuncunun hakiyla son kontrol: baslangicta dolu hat yok, cizgiler cizilebilir,
+            // her cizgiye hak yetiyor, tum bloklar patliyor ve tur en az 1 hakla bitiyor.
+            PlanStats? stats = PlanSimulator.Simulate(grid, budget, plan, _config);
+            if (stats == null || budget - stats.Value.FinalBudget != net)
                 return null;
 
             return new Built
@@ -428,7 +436,7 @@ namespace FlowBlast.Core
         }
 
         /// <summary>Son care: en az 2 bos hucreli bir hatta 1 cizgi hucresi, kalan boslar blok.</summary>
-        private Built Mercy(Board grid)
+        private Built Mercy(Board grid, int budget)
         {
             var lines = new List<List<CellPos>>(_size * 2);
             for (int i = 0; i < _size; i++)
@@ -460,7 +468,7 @@ namespace FlowBlast.Core
                 int net = 1 - blocks.Count;
                 var strokes = new List<IReadOnlyList<CellPos>> { path };
                 var plan = new RoundPlan(CostCurve.KindFor(net), blocks, strokes);
-                if (PlanSimulator.Simulate(grid, _config.V2VirtualBudget, plan, _config) == null)
+                if (PlanSimulator.Simulate(grid, budget, plan, _config) == null)
                     continue;
 
                 return new Built

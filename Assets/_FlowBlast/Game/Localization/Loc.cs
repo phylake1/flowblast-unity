@@ -96,6 +96,11 @@ namespace FlowBlast.Game
             ["game.tapToRestart"] = new[] { "Tekrar oynamak için dokun", "Tap to play again" },
             ["game.combo"] = new[] { "KOMBO", "COMBO" },
             ["game.bonus"] = new[] { "bonus", "bonus" },
+            ["game.comboBroken"] = new[] { "KOMBO BİTTİ", "COMBO LOST" },
+
+            // Bonus hak (V2): {0} = kombo serisi / hak, {1} = hak
+            ["bonus.combo"] = new[] { "KOMBO {0}: +{1} HAK", "COMBO {0}: +{1} MOVE" },
+            ["bonus.perfect"] = new[] { "TERTEMİZ: +{0} HAK", "ALL CLEAR: +{0} MOVE" },
 
             // Tur sonu kutlamalari
             ["celebrate.perfect.0"] = new[] { "MÜKEMMEL!", "PERFECT!" },

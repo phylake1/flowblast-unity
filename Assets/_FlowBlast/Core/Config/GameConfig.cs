@@ -106,8 +106,8 @@ namespace FlowBlast.Core
         public double V2ThreeStrokeChance { get; set; } = 0.5;
 
         /// <summary>
-        /// Uretici planlari bu sanal hakla dogrular. Zorluk oyuncunun hakkina bakmaz:
-        /// plan kurallara gore cozulebilir olmali, oyuncunun hakki yetmezse oyuncu elenir.
+        /// Testler ve simulator icin "hak sinirsiz" kabul edilen deger. Oyunda uretici oyuncunun gercek hakini kullanir:
+        /// tur hicbir zaman cozumsuz dogmaz (hedef maliyet en fazla hak - 1).
         /// </summary>
         public int V2VirtualBudget { get; set; } = 99;
 

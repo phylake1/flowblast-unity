@@ -7,7 +7,8 @@ namespace FlowBlast.Core
     ///  - Zorluk = turun net hak maliyeti (cizgi uzunluklari - patlayan blok). Negatif = oyuncu hak kazanir.
     ///  - Yukselen testere disi: egilim her turda artar; her dongunun ilk turu nefes turudur ama
     ///    her nefes turu bir oncekinden pahalidir. Nefes disi turlara kucuk rastgele dalgalanma eklenir.
-    ///  - Egri oyuncunun hakkina asla bakmaz; sadece tur sirasina ve seed'e baglidir.
+    ///  - Egri tur sirasina ve seed'e baglidir; uretici sonucu oyuncunun hakiyla sinirlar (hak - 1),
+    ///    boylece tur hicbir zaman cozumsuz dogmaz. Hak azaldi diye egrinin kendisi ucuzlamaz.
     ///  - Altin kural: gec turlarda maliyet, bir turda kazanilabilecek en yuksek bonus haktan buyuktur.
     /// </summary>
     public static class CostCurve
