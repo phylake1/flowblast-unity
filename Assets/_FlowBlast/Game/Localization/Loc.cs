@@ -111,6 +111,13 @@ namespace FlowBlast.Game
             ["celebrate.great.1"] = new[] { "ÇOK İYİ!", "NICE!" },
             ["celebrate.great.2"] = new[] { "BRAVO!", "BRAVO!" },
 
+            // V2: tahta taslar dahil tamamen bos / bloklar bitti ama taslar duruyor
+            ["celebrate.allclear.0"] = new[] { "TERTEMİZ!", "ALL CLEAR!" },
+            ["celebrate.allclear.1"] = new[] { "KUSURSUZ!", "FLAWLESS!" },
+            ["celebrate.cleared.0"] = new[] { "TEMİZLENDİ!", "CLEARED!" },
+            ["celebrate.cleared.1"] = new[] { "BRAVO!", "BRAVO!" },
+            ["celebrate.cleared.2"] = new[] { "SÜPER!", "GREAT!" },
+
             // Tutorial
             ["tutorial.step0"] = new[] { "Parlayan kutuların üzerinden çiz ve satırı doldur", "Draw over the glowing boxes to fill the row" },
             ["tutorial.step1"] = new[] { "Patlayan her blok sana hak kazandırır", "Every block you pop gives you moves back" },

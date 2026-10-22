@@ -62,6 +62,7 @@ namespace FlowBlast.Game
         // Google'in bazi geri cagrilari ana is parcacigi disinda gelebilir; Unity'ye dokunmadan once buraya alinir
         private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _mainThread = new System.Collections.Concurrent.ConcurrentQueue<Action>();
         private bool _initStarted;
+        private bool _quitting;
         private RewardedAd _rewarded;
         private InterstitialAd _interstitial;
         private float _rewardedRetry = 2f;
@@ -316,8 +317,20 @@ namespace FlowBlast.Game
             action();
         }
 
+        private void OnApplicationQuit()
+        {
+            _quitting = true;
+        }
+
         private void OnDestroy()
         {
+#if UNITY_EDITOR
+            // Editorde Play'den cikarken reklamlar kapatilirsa SDK'nin sahte reklam nesnesi (AdBehaviour)
+            // sahne kapanirken yeniden olusur ve Unity "Some objects were not cleaned up" uyarisi verir.
+            // Uygulama zaten kapaniyor; reklamlari kapatmaya gerek yok.
+            if (_quitting)
+                return;
+#endif
             _rewarded?.Destroy();
             _interstitial?.Destroy();
         }
