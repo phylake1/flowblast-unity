@@ -74,6 +74,12 @@ namespace FlowBlast.Game
             boardInput.Bind(_session, boardView, CanDraw);
             hud.Bind(_session, this, boardView);
 
+            // V2 kombo ve bonus hak gostergesi (V1'de gorunmez)
+            ComboHud comboHud = hud.GetComponent<ComboHud>();
+            if (comboHud == null)
+                comboHud = hud.gameObject.AddComponent<ComboHud>();
+            comboHud.Bind(_session, hud);
+
             if (sfx == null)
                 sfx = GetComponent<SfxPlayer>();
             if (sfx == null)
