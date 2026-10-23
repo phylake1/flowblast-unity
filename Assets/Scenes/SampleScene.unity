@@ -450,6 +450,7 @@ MonoBehaviour:
   useFixedSeed: 0
   fixedSeed: 1
   skipMainMenu: 0
+  algorithm: 1
 --- !u!4 &1074593158
 Transform:
   m_ObjectHideFlags: 0
@@ -479,6 +480,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: FlowBlast.Game::FlowBlast.Game.FeedbackDirector
   comboSecondHitDelay: 0.09
   gameOverDelay: 0.3
+  allClearBeat: 0.1
+  allClearBeats: 4
 --- !u!114 &1074593160
 MonoBehaviour:
   m_ObjectHideFlags: 0
