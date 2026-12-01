@@ -520,7 +520,7 @@ MonoBehaviour:
   iosRewardedId: ca-app-pub-1352463034607110/4233626498
   androidInterstitialId: ca-app-pub-1352463034607110/9054533321
   iosInterstitialId: ca-app-pub-1352463034607110/9886153289
-  forceTestAds: 0
+  forceTestAds: 1
   debugAsEea: 1
   resetConsentOnLaunch: 0
   consentTestDeviceIds:

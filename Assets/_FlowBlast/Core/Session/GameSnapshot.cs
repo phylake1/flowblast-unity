@@ -34,6 +34,9 @@ namespace FlowBlast.Core
         /// <summary>V2: bu seride gecilen kombo esigi sayisi.</summary>
         public int ComboStep;
 
+        /// <summary>Bu oyunda odullu reklamla devam hakki kullanildi mi? (Oyun basina 1 kez.)</summary>
+        public bool Revived;
+
         public string Serialize()
         {
             var sb = new StringBuilder(128);
@@ -53,6 +56,9 @@ namespace FlowBlast.Core
                 Append(sb, "streak", ComboStreak.ToString(CultureInfo.InvariantCulture));
                 Append(sb, "cstep", ComboStep.ToString(CultureInfo.InvariantCulture));
             }
+
+            if (Revived)
+                Append(sb, "rev", "1");
 
             var cells = new StringBuilder(Cells.Length);
             foreach (CellType c in Cells)
@@ -102,6 +108,9 @@ namespace FlowBlast.Core
                 return false;
             if (values.ContainsKey("cstep") && (!TryInt(values, "cstep", out s.ComboStep) || s.ComboStep < 0))
                 return false;
+
+            if (values.TryGetValue("rev", out string rev))
+                s.Revived = rev == "1";
 
             if (!values.TryGetValue("cells", out string cells) || cells.Length != s.BoardSize * s.BoardSize)
                 return false;

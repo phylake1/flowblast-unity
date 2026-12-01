@@ -67,6 +67,15 @@ namespace FlowBlast.Game
         /// <summary>Hak anlatimi sirasinda hak sayisi bir adim degisti (yeni deger, artti mi).</summary>
         public event Action<int, bool> LessonTick;
 
+        /// <summary>Arayuz fontu (diger katmanlar ayni fontu kullansin diye).</summary>
+        public Font UiFont => font;
+
+        /// <summary>Tac ikonu (rekor gosterimi).</summary>
+        public Sprite CrownIcon => crownIcon;
+
+        /// <summary>Baska bir katmandaki buton icin tiklama sesi/titresimi tetikler.</summary>
+        public void NotifyButtonClicked() => ButtonClicked?.Invoke();
+
         public bool IsMenuOpen => _menu != null && _menu.activeSelf;
 
         /// <summary>Hak anlatimi (ara sahne) suruyor; bu sirada cizim yapilmaz.</summary>
@@ -616,17 +625,9 @@ namespace FlowBlast.Game
             UpdateTutorialCaption();
             UpdateCelebration(Time.deltaTime);
 
-            bool over = _session.IsOver;
-            if (_gameOver.activeSelf != over)
-            {
-                _gameOver.SetActive(over);
-                if (over)
-                {
-                    SetMenuOpen(false);
-                    _gameOverScore.text = st.Score.ToString();
-                    _gameOverRecord.gameObject.SetActive(_session.NewBest);
-                }
-            }
+            // Oyun sonu ekrani artik GameOverPanel'de; eski katman hep kapali kalir.
+            if (_gameOver.activeSelf)
+                _gameOver.SetActive(false);
         }
 
         private static void SetNumber(Text text, ref int displayed, int value)

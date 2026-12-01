@@ -139,5 +139,13 @@ namespace FlowBlast.Core
 
         /// <summary>Bloklar bitince (taslar kalsa da) verilen puan.</summary>
         public int ClearBonusScore { get; set; } = 20;
+
+        // ---------- Devam et (odullu reklam) ----------
+
+        /// <summary>Elenince odullu reklamla devam etmede verilen en az hak.</summary>
+        public int ReviveMinBonus { get; set; } = 3;
+
+        /// <summary>Elenince odullu reklamla devam etmede verilen en fazla hak.</summary>
+        public int ReviveMaxBonus { get; set; } = 5;
     }
 }

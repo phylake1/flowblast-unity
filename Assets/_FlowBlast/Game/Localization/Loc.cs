@@ -101,6 +101,17 @@ namespace FlowBlast.Game
             // Bonus hak (V2): {0} = kombo serisi / hak, {1} = hak
             ["bonus.combo"] = new[] { "KOMBO {0}: +{1} HAK", "COMBO {0}: +{1} MOVE" },
             ["bonus.perfect"] = new[] { "TERTEMİZ: +{0} HAK", "ALL CLEAR: +{0} MOVE" },
+            ["game.points"] = new[] { "PUAN", "POINTS" },
+            ["bonus.allClear"] = new[] { "TERTEMİZ!", "ALL CLEAR!" },
+            ["bonus.moves"] = new[] { "+{0} HAK!", "+{0} MOVES!" },
+            ["over.outOfMoves"] = new[] { "Hakların bitti!", "Out of moves!" },
+            ["over.watchContinue"] = new[] { "İzle ve devam et", "Watch & continue" },
+            ["over.bonusMoves"] = new[] { "+{0} hak", "+{0} moves" },
+            ["over.noThanks"] = new[] { "Hayır, teşekkürler", "No, thanks" },
+            ["over.score"] = new[] { "SKOR", "SCORE" },
+            ["over.toRecord"] = new[] { "Rekora {0} puan kaldı", "{0} points to your best" },
+            ["over.playAgain"] = new[] { "Tekrar Oyna", "Play Again" },
+            ["over.home"] = new[] { "Ana Menü", "Home" },
 
             // Tur sonu kutlamalari
             ["celebrate.perfect.0"] = new[] { "MÜKEMMEL!", "PERFECT!" },

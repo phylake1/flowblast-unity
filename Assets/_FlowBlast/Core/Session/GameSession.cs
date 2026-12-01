@@ -110,6 +110,12 @@ namespace FlowBlast.Core
 
         public bool IsOver => State != null && State.IsOver;
 
+        /// <summary>Bu oyunda odullu reklamla devam hakki kullanildi mi? (Oyun basina 1 kez.)</summary>
+        public bool Revived { get; private set; }
+
+        /// <summary>Oyun bitti ve devam hakki henuz kullanilmadi mi?</summary>
+        public bool CanRevive => IsOver && !Revived && !TutorialActive;
+
         /// <param name="seed">Verilirse ilk oyun bu seed ile baslar; verilmezse her oyun rastgele seed alir.</param>
         public GameSession(GameConfig config = null, IScoreStorage storage = null, uint? seed = null, ISaveStorage saves = null)
         {
@@ -134,6 +140,7 @@ namespace FlowBlast.Core
             _path.Clear();
             _previewDirty = true;
             NewBest = false;
+            Revived = false;
             LastExcess = 0;
             TutorialActive = tutorial;
             TutorialStep = 0;
@@ -301,6 +308,7 @@ namespace FlowBlast.Core
 
             Kind = snap.Kind;
             Plan = null;
+            Revived = snap.Revived;
             _path.Clear();
             _previewDirty = true;
             NewBest = false;
@@ -345,7 +353,8 @@ namespace FlowBlast.Core
                 Cells = cells,
                 Algorithm = Config.Algorithm,
                 ComboStreak = _combo?.Streak ?? 0,
-                ComboStep = _combo?.BonusStep ?? 0
+                ComboStep = _combo?.BonusStep ?? 0,
+                Revived = Revived
             };
         }
 
@@ -458,5 +467,54 @@ namespace FlowBlast.Core
         {
             return unchecked((uint)Guid.NewGuid().GetHashCode());
         }
-    }
+    
+
+        /// <summary>
+        /// Devam etmede verilecek hak: tahtada en az bos hucresi olan satir/sutunu doldurmaya yetecek kadar (+1 pay),
+        /// ReviveMinBonus ile ReviveMaxBonus arasinda. Boylece reklam izleyen oyuncu en az bir patlatma yapabilir.
+        /// </summary>
+        public int ReviveBonus()
+        {
+            EnsureStarted();
+            Board board = State.Board;
+            int best = int.MaxValue;
+
+            for (int y = 0; y < board.Height; y++)
+            {
+                int empty = 0;
+                for (int x = 0; x < board.Width; x++)
+                    if (board.IsEmpty(x, y)) empty++;
+                if (empty > 0 && empty < best) best = empty;
+            }
+            for (int x = 0; x < board.Width; x++)
+            {
+                int empty = 0;
+                for (int y = 0; y < board.Height; y++)
+                    if (board.IsEmpty(x, y)) empty++;
+                if (empty > 0 && empty < best) best = empty;
+            }
+
+            int needed = best == int.MaxValue ? Config.ReviveMinBonus : best + 1;
+            return Math.Max(Config.ReviveMinBonus, Math.Min(Config.ReviveMaxBonus, needed));
+        }
+
+        /// <summary>
+        /// Odullu reklam sonrasi: biten oyunu hak ekleyerek kaldigi yerden surdurur. Oyun basina 1 kez.
+        /// Rekor ve son skor Finish'te zaten kaydedildi; oyun tekrar bitince guncellenir.
+        /// </summary>
+        public bool Revive(int bonus)
+        {
+            if (!CanRevive || bonus <= 0)
+                return false;
+
+            Revived = true;
+            State.IsOver = false;
+            State.Budget += bonus;
+            _path.Clear();
+            _previewDirty = true;
+            SaveProgress();
+            Updated?.Invoke();
+            return true;
+        }
+}
 }

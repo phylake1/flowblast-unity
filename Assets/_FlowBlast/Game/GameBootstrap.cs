@@ -40,7 +40,7 @@ namespace FlowBlast.Game
         [SerializeField] private bool skipMainMenu;
         [Tooltip("Oyun algoritmasi. V1 = eski kurallar, V2 = algoritma-v2 (maliyet egrisi, hak tavani yok, kombo ve bonus hak). " +
                  "Degistirince kayitli oyun devam ettirilmez, yeni oyun baslar.")]
-        [SerializeField] private AlgorithmVersion algorithm = AlgorithmVersion.V1;
+        [SerializeField] private AlgorithmVersion algorithm = AlgorithmVersion.V2;
 
         private const string TutorialDoneKey = "flowblast.tutorialDone";
 
@@ -111,6 +111,12 @@ namespace FlowBlast.Game
             if (ads == null)
                 ads = gameObject.AddComponent<AdMobService>();
             hud.SetAdService(ads);
+
+            // Oyun sonu ekrani: odullu reklamla devam + skor/rekor + Tekrar Oyna / Ana Menu
+            GameOverPanel gameOver = hud.GetComponent<GameOverPanel>();
+            if (gameOver == null)
+                gameOver = hud.gameObject.AddComponent<GameOverPanel>();
+            gameOver.Bind(_session, hud, ads, RestartAfterGameOver, GoHome);
             _adPolicy = new AdPolicy(PlayerPrefs.GetInt(GamesPlayedKey, 0));
             _session.GameEnded += OnGameEnded;
             Haptics.EnsureAndroidPermission();
@@ -214,8 +220,13 @@ namespace FlowBlast.Game
 
         private void OnPressStarted()
         {
-            if (_session.IsOver && CanDraw())
-                RestartAfterGameOver();
+            // Oyun bittiginde yeniden baslatma artik oyun sonu ekranindaki butonlarla yapilir.
+        }
+
+        /// <summary>Oyun sonu ekranindan ana menuye don. BASLA yeni oyun acar (biten oyunun kaydi silinmistir).</summary>
+        private void GoHome()
+        {
+            mainMenu.Show();
         }
 
         private void OnGameEnded()
