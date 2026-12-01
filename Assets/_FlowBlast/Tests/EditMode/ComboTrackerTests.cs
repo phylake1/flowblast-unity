@@ -119,6 +119,27 @@ namespace FlowBlast.Core.Tests
         [Test]
         public void Perfect_GivesBudgetAndBigBonus()
         {
+            // Satir 0: 4 blok + onceden kalan 1 tas; tek hucrelik cizgi hepsini patlatir -> All Clear (kurtaris)
+            var state = new GameState(_config) { Budget = 5 };
+            var combo = new ComboTracker(_config);
+            for (int x = 1; x < 5; x++)
+                state.Board.Set(x, 0, CellType.Block);
+            state.Board.Set(5, 0, CellType.Rock);
+
+            ReleaseResult r = Play(state, combo, Cell(0, 0));
+
+            Assert.IsTrue(r.RoundComplete);
+            Assert.IsTrue(r.IsPerfect);
+            Assert.AreEqual(1, r.BonusBudget);
+            Assert.AreEqual(5 - 1 + 4 + 1, state.Budget);
+            Assert.AreEqual(20 + _config.PerfectBonusScore, r.Gained);
+            Assert.AreEqual(_config.PerfectBonusScore, r.RoundBonusScore);
+        }
+
+        [Test]
+        public void EmptyBoardWithoutOldRocks_IsNotPerfect()
+        {
+            // Siradan tur sonu: tahta bosaldi ama temizlenecek eski tas yoktu -> All Clear degil
             var state = new GameState(_config) { Budget = 5 };
             var combo = new ComboTracker(_config);
             for (int x = 1; x < 6; x++)
@@ -127,11 +148,26 @@ namespace FlowBlast.Core.Tests
             ReleaseResult r = Play(state, combo, Cell(0, 0));
 
             Assert.IsTrue(r.RoundComplete);
-            Assert.IsTrue(r.IsPerfect);
-            Assert.AreEqual(1, r.BonusBudget);
-            Assert.AreEqual(5 - 1 + 5 + 1, state.Budget);
-            Assert.AreEqual(25 + _config.PerfectBonusScore, r.Gained);
-            Assert.AreEqual(_config.PerfectBonusScore, r.RoundBonusScore);
+            Assert.IsFalse(r.IsPerfect);
+            Assert.AreEqual(0, r.BonusBudget);
+            Assert.AreEqual(_config.ClearBonusScore, r.RoundBonusScore);
+        }
+
+        [Test]
+        public void StrokeLeavingRocks_BreaksStreak()
+        {
+            // Satiri patlatan ama baska satirda tas birakan cizgi temiz degildir
+            var state = new GameState(_config) { Budget = 20 };
+            var combo = new ComboTracker(_config, streak: 3);
+            state.Board.Set(5, 5, CellType.Block); // tur bitmesin
+            PrepareRow(state.Board, 0, 2);
+
+            var path = new List<CellPos> { new CellPos(0, 0), new CellPos(0, 1) };
+            ReleaseResult r = Play(state, combo, path);
+
+            Assert.Greater(r.ClearedCells.Count, 0);
+            Assert.AreEqual(1, r.NewRocks.Count);
+            Assert.AreEqual(0, r.ComboStreak);
         }
 
         [Test]

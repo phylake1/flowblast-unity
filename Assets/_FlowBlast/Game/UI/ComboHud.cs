@@ -31,7 +31,7 @@ namespace FlowBlast.Game
 
         [Header("Davranis")]
         [SerializeField, Min(1)] private int showFromStreak = 2;
-        [SerializeField, Min(0.4f)] private float burstDuration = 1.1f;
+        [SerializeField, Min(0.4f)] private float burstDuration = 0.85f;
 
         private static readonly Color[] Tiers =
         {
@@ -53,6 +53,23 @@ namespace FlowBlast.Game
         private float _shake;
 
         private readonly List<Burst> _bursts = new List<Burst>();
+        private readonly List<Chip> _chips = new List<Chip>();
+        private float _lastHeadline = -10f;
+        private int _lastHeadlinePriority;
+        private float _budgetPunch;
+
+        /// <summary>Ortadaki yazilar arasindaki en kisa sure (daha onemli bir an bunu asabilir).</summary>
+        private const float HeadlineGap = 1.0f;
+
+        private sealed class Chip
+        {
+            public RectTransform Rect;
+            public Text Text;
+            public Vector2 From;
+            public float Age;
+            public float Delay;
+            public bool Active;
+        }
         private readonly List<Spark> _sparks = new List<Spark>();
 
         private sealed class Burst
@@ -165,6 +182,13 @@ namespace FlowBlast.Game
             float dt = Time.deltaTime;
             UpdateBursts(dt);
             UpdateSparks(dt);
+            UpdateChips(dt);
+
+            if (_budget != null && _budgetPunch > 0f)
+            {
+                _budgetPunch = Mathf.MoveTowards(_budgetPunch, 0f, dt * 3.5f);
+                _budget.localScale = Vector3.one * (1f + 0.3f * _budgetPunch * _budgetPunch);
+            }
 
             _shake = Mathf.MoveTowards(_shake, 0f, dt * 4f);
             if (_root != null)
@@ -204,48 +228,71 @@ namespace FlowBlast.Game
         // Olaylar
         // ------------------------------------------------------------------
 
+        /// <summary>
+        /// Tek kanal: her cizgide en fazla BIR ortadaki yazi, oncelik sirasiyla:
+        ///   3. ALL CLEAR (nadir kurtaris)  2. Kombo esigi (+hak)  1. Coklu hat (2+ hat ayni anda)
+        /// Siradan patlamalar ve kucuk kombolar yazisizdir (hucre parcalari + kucuk puan + seri gostergesi).
+        /// Bonus hak yazi degil: patlamadan hak sayacina ucan "+1" parcasi.
+        /// </summary>
         private void OnReleased(ReleaseResult result)
         {
             if (_session == null || !_session.IsV2 || _root == null || _session.TutorialActive)
                 return;
 
             Vector2 center = new Vector2(0f, (burstY - 0.5f) * _root.rect.height);
+            int lines = result.ClearedRows.Count + result.ClearedColumns.Count;
             int streak = result.ComboStreak;
-            bool combo = streak >= showFromStreak && result.ClearedCells.Count > 0;
 
-            if (combo)
+            int priority = 0;
+            string main = null, sub = null;
+            Color color = Tiers[0];
+            int size = 140;
+
+            if (result.IsPerfect)
             {
-                Color c = TierColor(streak);
-                int size = Mathf.Min(170, 130 + streak * 5);
-                string mult = "x" + _session.ComboMultiplier.ToString("0.#", CultureInfo.InvariantCulture) + " " + Loc.Get("game.points");
-                SpawnBurst(Loc.Get("game.combo") + " x" + streak + "!", mult, center, size, c, 0f);
+                priority = 3;
+                main = Loc.Get("bonus.allClear");
+                color = Color.Lerp(Tiers[0], Color.white, 0.15f);
+                size = 160;
+            }
+            else if (result.ComboBonusBudget > 0)
+            {
+                priority = 2;
+                main = Loc.Get("game.combo") + " x" + streak + "!";
+                sub = "x" + _session.ComboMultiplier.ToString("0.#", CultureInfo.InvariantCulture) + " " + Loc.Get("game.points");
+                color = TierColor(streak);
+                size = 150;
+            }
+            else if (lines >= 2)
+            {
+                priority = 1;
+                main = Loc.Get(lines >= 4 ? "celebrate.lines4" : lines == 3 ? "celebrate.lines3" : "celebrate.lines2");
+                color = TierColor(lines >= 4 ? 9 : lines == 3 ? 6 : 4);
+                size = lines >= 3 ? 140 : 124;
+            }
 
-                if (streak >= 5)
+            bool recent = Time.unscaledTime - _lastHeadline < HeadlineGap;
+            if (priority > 0 && (!recent || priority > _lastHeadlinePriority))
+            {
+                SpawnBurst(main, sub, center, size, color, 0f);
+                SpawnSparks(center, color, priority >= 2 ? 18 : 10);
+                _lastHeadline = Time.unscaledTime;
+                _lastHeadlinePriority = priority;
+
+                if (priority == 3)
                 {
-                    _shake = Mathf.Min(1f, 0.5f + streak * 0.05f);
-                    SpawnSparks(center, c, 14 + Mathf.Min(16, streak * 2));
+                    _shake = 0.8f;
                     Haptics.Play(HapticType.Heavy);
                 }
                 else
                 {
-                    SpawnSparks(center, c, 8);
-                    Haptics.Play(HapticType.Medium);
+                    Haptics.Play(priority == 2 ? HapticType.Heavy : HapticType.Medium);
                 }
             }
 
-            int bonus = result.ComboBonusBudget;
-            int perfectBudget = result.BonusBudget - result.ComboBonusBudget;
-            if (result.IsPerfect && perfectBudget > 0)
-                bonus += perfectBudget;
-
-            if (bonus > 0)
-            {
-                string reason = result.IsPerfect && perfectBudget > 0 ? Loc.Get("bonus.allClear") : Loc.Get("game.combo") + " " + streak;
-                Vector2 pos = center + new Vector2(0f, combo ? -230f : 0f);
-                SpawnBurst(string.Format(Loc.Get("bonus.moves"), bonus), reason, pos, 130, bonusColor, combo ? 0.3f : 0f, !combo);
-                SpawnSparks(pos, bonusColor, 12);
-                Haptics.Play(HapticType.Success);
-            }
+            int bonus = result.BonusBudget;
+            for (int i = 0; i < bonus; i++)
+                SpawnChip(center + new Vector2(0f, -150f), 0.35f + i * 0.15f);
         }
 
         // ------------------------------------------------------------------
@@ -509,5 +556,87 @@ namespace FlowBlast.Game
             text.raycastTarget = false;
             return text;
         }
-    }
+    
+
+        // ------------------------------------------------------------------
+        // Bonus hak parcasi: patlamadan hak sayacina ucar
+        // ------------------------------------------------------------------
+
+        private void SpawnChip(Vector2 from, float delay)
+        {
+            Chip c = null;
+            foreach (Chip candidate in _chips)
+            {
+                if (!candidate.Active)
+                {
+                    c = candidate;
+                    break;
+                }
+            }
+            if (c == null)
+            {
+                Image bg = NewImage("BonusChip", _root, ShapeSprites.RoundedRect(0.5f), bonusColor);
+                bg.type = Image.Type.Sliced;
+                RectTransform rect = bg.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+                rect.sizeDelta = new Vector2(150f, 100f);
+                Text text = NewText("Label", rect, 64, Color.white);
+                Stretch(text.rectTransform);
+                AddOutline(text, 3f);
+                c = new Chip { Rect = rect, Text = text };
+                _chips.Add(c);
+            }
+
+            c.Text.text = "+1";
+            c.From = from;
+            c.Age = 0f;
+            c.Delay = delay;
+            c.Active = true;
+            c.Rect.localScale = Vector3.zero;
+            c.Rect.anchoredPosition = from;
+            c.Rect.gameObject.SetActive(true);
+            c.Rect.SetAsLastSibling();
+        }
+
+        private void UpdateChips(float dt)
+        {
+            const float pop = 0.25f;
+            const float fly = 0.5f;
+            foreach (Chip c in _chips)
+            {
+                if (!c.Active)
+                    continue;
+
+                if (c.Delay > 0f)
+                {
+                    c.Delay -= dt;
+                    continue;
+                }
+
+                c.Age += dt;
+                if (c.Age < pop)
+                {
+                    c.Rect.localScale = Vector3.one * EaseOutBack(c.Age / pop);
+                    continue;
+                }
+
+                float k = Mathf.Clamp01((c.Age - pop) / fly);
+                Vector2 to = BudgetPosition();
+                Vector2 control = (c.From + to) * 0.5f + new Vector2(260f, 0f);
+                float e = k * k * (3f - 2f * k);
+                Vector2 a = Vector2.Lerp(c.From, control, e);
+                Vector2 b = Vector2.Lerp(control, to, e);
+                c.Rect.anchoredPosition = Vector2.Lerp(a, b, e);
+                c.Rect.localScale = Vector3.one * Mathf.Lerp(1f, 0.45f, e);
+
+                if (k >= 1f)
+                {
+                    c.Active = false;
+                    c.Rect.gameObject.SetActive(false);
+                    _budgetPunch = 1f;
+                    Haptics.Play(HapticType.Light);
+                }
+            }
+        }
+}
 }

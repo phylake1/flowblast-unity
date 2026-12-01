@@ -134,6 +134,12 @@ namespace FlowBlast.Core
         /// <summary>Tahta tamamen bosalinca (taslar dahil) verilen hak.</summary>
         public int PerfectBonusBudget { get; set; } = 1;
 
+        /// <summary>
+        /// All Clear icin cizginin, kendisinden once tahtada olan en az bu kadar tasi da temizlemesi gerekir.
+        /// Tas yokken biten siradan tur All Clear sayilmaz.
+        /// </summary>
+        public int PerfectMinRocks { get; set; } = 1;
+
         /// <summary>Tahta tamamen bosalinca verilen puan.</summary>
         public int PerfectBonusScore { get; set; } = 50;
 

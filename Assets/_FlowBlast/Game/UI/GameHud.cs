@@ -690,8 +690,9 @@ namespace FlowBlast.Game
             center /= result.ClearedCells.Count;
 
             Vector2 local = WorldToCanvas(center);
-            SpawnFloating("+" + result.Gained, local, 120, scoreColor);
-            if (result.IsCombo)
+            // Puan, patlayan hattin uzerinde kucuk ve kisa gorunur; buyuk yazilar ComboHud'un tek kanalinda.
+            SpawnFloating("+" + result.Gained, local, _session.IsV2 ? 88 : 120, scoreColor);
+            if (result.IsCombo && !_session.IsV2)
                 SpawnFloating(Loc.Get("game.combo") + " x" + _session.Config.ComboMultiplier, local + new Vector2(0f, -130f), 80, textColor);
         }
 
@@ -737,6 +738,14 @@ namespace FlowBlast.Game
         /// </summary>
         private void Celebrate()
         {
+            // V2: siradan tur sonu yazisiz; tahta kisa bir parlama yapar, yeni bloklar akar. Nadir anlar ComboHud'da.
+            if (_session.IsV2)
+            {
+                if (_board != null)
+                    _board.Celebrate();
+                return;
+            }
+
             int planned = _session.Plan != null ? _session.Plan.Strokes.Count : 2;
             string tier = _session.State.Strokes <= planned ? "celebrate.perfect"
                 : _roundHadCombo ? "celebrate.excellent"

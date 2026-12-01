@@ -148,6 +148,25 @@ namespace FlowBlast.Game
             if (!result.RoundComplete || result.GameOver)
                 return;
 
+            // V2: siradan tur sonu sessiz gecer (sadece tahta parlamasi, GameHud'da). Yalnizca nadir All Clear
+            // (eski taslar da temizlendi) kutlanir: tahtadan konfeti patlamasi + hafif sarsinti. Balon ve yazi yok;
+            // "ALL CLEAR!" yazisini tek kanal olan ComboHud gosterir.
+            if (_session.IsV2)
+            {
+                if (!result.IsPerfect || _session.TutorialActive)
+                    return;
+                if (_board != null)
+                {
+                    RoundPalette p = _board.CurrentPalette;
+                    _paletteLight = p.light;
+                    _paletteDark = p.dark;
+                }
+                Burst(BoardCenter(), Mathf.RoundToInt(allClearConfettiCount * 0.6f), null, false, confettiSpeed, 75f);
+                if (_board != null && allClearShake > 0f)
+                    _board.Shake(allClearShake * 0.6f);
+                return;
+            }
+
             // GameHud kutlamayi bastirdiysa (tutorial sonu) biz de kutlamayiz
             if (_celebrateText != null && !_celebrateText.gameObject.activeSelf)
                 return;
