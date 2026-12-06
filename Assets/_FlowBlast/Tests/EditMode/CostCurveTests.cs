@@ -57,9 +57,9 @@ namespace FlowBlast.Core.Tests
         }
 
         [Test]
-        public void MaxBonusPerRound_DefaultsToPerfectPlusOneComboThreshold()
+        public void MaxBonusPerRound_IsOneComboBudgetPerRound()
         {
-            Assert.AreEqual(2, ComboTracker.MaxBonusPerRound(_config, 3));
+            Assert.AreEqual(1, ComboTracker.MaxBonusPerRound(_config, 3));
         }
 
         [Test]

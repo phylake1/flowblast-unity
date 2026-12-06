@@ -104,20 +104,20 @@ namespace FlowBlast.Core.Tests
         }
 
         [Test]
-        public void ComboStreak_CarriesAcrossRounds()
+        public void ComboStreak_GrowsAtMostOnePerRound_AndNeverNegative()
         {
             var s = new GameSession(V2(), seed: 9);
             s.StartNewGame();
             s.AddBudget(100);
 
-            int strokes = 0;
-            for (int round = 0; round < 4; round++)
+            for (int round = 0; round < 8; round++)
             {
-                strokes += PlayPlan(s).Count;
+                int before = s.ComboStreak;
+                PlayPlan(s);
+                Assert.GreaterOrEqual(s.ComboStreak, 0);
+                Assert.LessOrEqual(s.ComboStreak, before + 1);
                 s.StartNextRound();
             }
-
-            Assert.AreEqual(strokes, s.ComboStreak);
         }
 
         [Test]
@@ -220,7 +220,7 @@ namespace FlowBlast.Core.Tests
             s.StartNextRound();
             PlayPlan(s);
 
-            Assert.AreEqual(1.0 + 0.5 * (s.ComboStreak - 1), s.ComboMultiplier, 1e-9);
+            Assert.AreEqual(s.ComboActive ? 1.0 + 0.5 * (s.ComboStreak - 1) : 1.0, s.ComboMultiplier, 1e-9);
         }
 
         [Test]

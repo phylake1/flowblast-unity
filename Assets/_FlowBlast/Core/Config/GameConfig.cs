@@ -20,6 +20,12 @@ namespace FlowBlast.Core
         /// <summary>Oyun basindaki hak.</summary>
         public int StartBudget { get; set; } = 6;
 
+        /// <summary>
+        /// V2: hakkin normal yoldan (blok iadesi) cikabilecegi en yuksek deger. Fazlasi puana doner (ExcessBonus).
+        /// Sadece kombo hakki (ComboClearBonusBudget) bu siniri asabilir. 0 = sinirsiz.
+        /// </summary>
+        public int MaxBudget { get; set; } = 12;
+
         /// <summary>Patlayan her blok icin puan.</summary>
         public int PointsPerBlock { get; set; } = 5;
 
@@ -126,13 +132,22 @@ namespace FlowBlast.Core
         public double ComboStreakStep { get; set; } = 0.5;
 
         /// <summary>Seri carpaninin ust siniri.</summary>
-        public double ComboMaxMultiplier { get; set; } = 4.0;
+        public double ComboMaxMultiplier { get; set; } = 5.0;
 
         /// <summary>Seri bu uzunluklara ulastikca +1 hak verir. Seri kirilinca esikler bastan baslar.</summary>
-        public int[] ComboBonusThresholds { get; set; } = { 5, 10, 20, 40, 80 };
+        public int[] ComboBonusThresholds { get; set; } = new int[0];
 
         /// <summary>Tahta tamamen bosalinca (taslar dahil) verilen hak.</summary>
-        public int PerfectBonusBudget { get; set; } = 1;
+        public int PerfectBonusBudget { get; set; } = 0;
+
+        /// <summary>
+        /// Kombo = art arda temiz biten (tas birakmayan) tur sayisi. Her bu kadar kombo'da bir hak verilir
+        /// (3 = her 3. kombo). Tas birakan bir tur komboyu sifirlar.
+        /// </summary>
+        public int ComboClearsToStart { get; set; } = 3;
+
+        /// <summary>Her ComboClearsToStart ALL CLEAR'da verilen hak (MaxBudget'i asabilir).</summary>
+        public int ComboClearBonusBudget { get; set; } = 1;
 
         /// <summary>
         /// All Clear icin cizginin, kendisinden once tahtada olan en az bu kadar tasi da temizlemesi gerekir.

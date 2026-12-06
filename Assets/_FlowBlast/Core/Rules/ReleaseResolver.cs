@@ -102,6 +102,25 @@ namespace FlowBlast.Core
                 blocksCleared, gained, isCombo, newRocks, roundComplete, gameOver);
         }
 
+        /// <summary>
+        /// V2 hak tavani (sadece gercek oyunda; uretici/cozucu sanal hakla calisir). Blok iadesi tavani (MaxBudget) asamaz,
+        /// fazlasi puana doner (ExcessBonus). Kombo hakki daha once tavani astiysa kalir: tavan, cizgi maliyeti dusulmus
+        /// onceki hakkin altina inmez.
+        /// </summary>
+        public static void ApplyBudgetCap(GameState state, int budgetBefore, int pathLength)
+        {
+            GameConfig config = state.Config;
+            if (config.Algorithm != AlgorithmVersion.V2 || config.MaxBudget <= 0)
+                return;
+
+            int limit = Math.Max(config.MaxBudget, budgetBefore - pathLength);
+            if (state.Budget > limit)
+            {
+                state.Score += (state.Budget - limit) * config.ExcessBonus;
+                state.Budget = limit;
+            }
+        }
+
         private static void Mark(Board board, bool[] marked, List<CellPos> clearedCells, CellPos pos)
         {
             int index = board.IndexOf(pos);

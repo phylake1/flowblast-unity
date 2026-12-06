@@ -132,6 +132,12 @@ namespace FlowBlast.Game
             ["celebrate.cleared.1"] = new[] { "BRAVO!", "BRAVO!" },
             ["celebrate.cleared.2"] = new[] { "SÜPER!", "GREAT!" },
 
+            // +1 hak kazanilinca buyuk kutlama (Great/Harika'dan farkli)
+            ["celebrate.bonus.0"] = new[] { "İNANILMAZ!", "INCREDIBLE!" },
+            ["celebrate.bonus.1"] = new[] { "DURDURULAMAZ!", "UNSTOPPABLE!" },
+            ["celebrate.bonus.2"] = new[] { "MUAZZAM!", "SPECTACULAR!" },
+            ["celebrate.bonus.3"] = new[] { "ALEV ALEV!", "ON FIRE!" },
+
             // Tutorial
             ["tutorial.step0"] = new[] { "Parlayan kutuların üzerinden çiz ve satırı doldur", "Draw over the glowing boxes to fill the row" },
             ["tutorial.step1"] = new[] { "Patlayan her blok sana hak kazandırır", "Every block you pop gives you moves back" },

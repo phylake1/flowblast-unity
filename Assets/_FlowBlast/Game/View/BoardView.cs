@@ -141,6 +141,9 @@ namespace FlowBlast.Game
         public bool IsBusy => _busy > 0;
 
         public float CellSize => cellSize;
+
+        /// <summary>Tahtanin dunya biriminde yarim yuksekligi (hucre izgarasi).</summary>
+        public float HalfExtent => _size * cellSize * 0.5f;
         public Camera TargetCamera => _camera;
 
         /// <summary>Bu turun renk cifti.</summary>

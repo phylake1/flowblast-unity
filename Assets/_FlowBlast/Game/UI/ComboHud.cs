@@ -21,13 +21,10 @@ namespace FlowBlast.Game
         [SerializeField] private Font font;
         [SerializeField] private Color outlineColor = new Color(0.07f, 0.04f, 0.2f, 1f);
         [SerializeField] private Color bonusColor = new Color(0.55f, 0.9f, 0.3f);
-        [SerializeField] private Color pillFill = new Color(0.17f, 0.13f, 0.42f, 0.9f);
 
         [Header("Yerlesim")]
         [Tooltip("Patlama yazisinin ekran yuksekligine gore dikey konumu (0 alt, 1 ust).")]
         [SerializeField, Range(0f, 1f)] private float burstY = 0.55f;
-        [Tooltip("Seri gostergesinin hak sayisinin ne kadar altinda duracagi.")]
-        [SerializeField] private float pillOffset = 120f;
 
         [Header("Davranis")]
         [SerializeField, Min(1)] private int showFromStreak = 2;
@@ -42,14 +39,27 @@ namespace FlowBlast.Game
         };
 
         private GameSession _session;
+        private GameHud _hud;
         private RectTransform _root;
         private RectTransform _budget;
-        private RectTransform _pill;
-        private CanvasGroup _pillGroup;
-        private Text _pillText;
-        private int _shownStreak = -1;
-        private float _pillVisible;
-        private float _pillPunch;
+        private RectTransform _scoreRect;
+        private RectTransform _tile;
+        private CanvasGroup _tileGroup;
+        private Image _tileBorder;
+        private Image _tileFill;
+        private float _tileVisible;
+        private float _tilePhase;
+
+        // Kombo karesinin renk dongusu
+        private static readonly Color[] TileColors =
+        {
+            new Color(1f, 0.91f, 0.165f),
+            new Color(1f, 0.42f, 0.64f),
+            new Color(0.3f, 0.85f, 1f),
+            new Color(0.549f, 0.776f, 0.247f),
+            new Color(1f, 0.6f, 0.2f),
+            new Color(0.72f, 0.5f, 1f)
+        };
         private float _shake;
 
         private readonly List<Burst> _bursts = new List<Burst>();
@@ -77,6 +87,8 @@ namespace FlowBlast.Game
             public RectTransform Rect;
             public Text Main;
             public Text Sub;
+            public Outline[] MainOutlines;
+            public Outline[] SubOutlines;
             public CanvasGroup Group;
             public Vector2 Start;
             public float Age;
@@ -100,6 +112,7 @@ namespace FlowBlast.Game
         {
             Unbind();
             _session = session;
+            _hud = hud;
 
             if (_root == null && hud != null)
                 Build(hud);
@@ -124,7 +137,6 @@ namespace FlowBlast.Game
 
         private void OnLanguageChanged()
         {
-            _shownStreak = -1;
         }
 
         // ------------------------------------------------------------------
@@ -159,18 +171,30 @@ namespace FlowBlast.Game
             // Oyun alaninin ustunde, oyun bitti / menu katmanlarinin altinda
             _root.SetSiblingIndex(Mathf.Min(1, canvas.childCount - 1));
 
-            Image pill = NewImage("ComboPill", _root, ShapeSprites.RoundedRect(0.4f), pillFill);
-            pill.type = Image.Type.Sliced;
-            _pill = pill.rectTransform;
-            _pill.anchorMin = _pill.anchorMax = new Vector2(0.5f, 0.5f);
-            _pill.sizeDelta = new Vector2(300f, 84f);
-            _pillGroup = pill.gameObject.AddComponent<CanvasGroup>();
-            _pillGroup.blocksRaycasts = false;
+            // Kombo karesi: puanin arkasinda (GameHud'un guvenli alaninda, en arkada) renk renk yanip soner.
+            RectTransform safe = canvas.Find("SafeArea") as RectTransform;
+            _scoreRect = canvas.Find("SafeArea/Score") as RectTransform;
+            if (safe != null && _scoreRect != null)
+            {
+                _tileBorder = NewImage("ComboTile", safe, ShapeSprites.RoundedRect(0.3f), Color.white);
+                _tileBorder.type = Image.Type.Sliced;
+                _tileBorder.raycastTarget = false;
+                _tile = _tileBorder.rectTransform;
+                _tile.anchorMin = _tile.anchorMax = new Vector2(0.5f, 0.5f);
+                _tile.sizeDelta = new Vector2(250f, 250f);
+                _tileGroup = _tileBorder.gameObject.AddComponent<CanvasGroup>();
+                _tileGroup.blocksRaycasts = false;
 
-            _pillText = NewText("Label", _pill, 48, Tiers[0]);
-            Stretch(_pillText.rectTransform);
-            AddOutline(_pillText, 3f);
-            pill.gameObject.SetActive(false);
+                _tileFill = NewImage("Fill", _tile, ShapeSprites.RoundedRect(0.3f), Color.white);
+                _tileFill.type = Image.Type.Sliced;
+                _tileFill.raycastTarget = false;
+                Stretch(_tileFill.rectTransform);
+                _tileFill.rectTransform.offsetMin = new Vector2(14f, 14f);
+                _tileFill.rectTransform.offsetMax = new Vector2(-14f, -14f);
+
+                _tile.SetAsFirstSibling();
+                _tile.gameObject.SetActive(false);
+            }
         }
 
         // ------------------------------------------------------------------
@@ -196,32 +220,35 @@ namespace FlowBlast.Game
                     ? new Vector2(Random.Range(-1f, 1f), Random.Range(-1f, 1f)) * 18f * _shake * _shake
                     : Vector2.zero;
 
-            if (_session == null || _session.State == null || _pill == null)
+            if (_session == null || _session.State == null || _tile == null || _scoreRect == null)
                 return;
 
             int streak = _session.IsV2 ? _session.ComboStreak : 0;
-            if (streak != _shownStreak)
-            {
-                if (_shownStreak >= 0 && streak > _shownStreak)
-                    _pillPunch = 1f;
-                _shownStreak = streak;
-                _pillText.text = Loc.Get("game.combo") + " x" + streak;
-                _pillText.color = TierColor(streak);
-            }
+            bool show = streak >= showFromStreak && !_session.IsOver && !_session.TutorialActive;
+            _tileVisible = Mathf.MoveTowards(_tileVisible, show ? 1f : 0f, dt * 3f);
 
-            bool show = _session.IsV2 && streak >= showFromStreak && !_session.IsOver && !_session.TutorialActive;
-            _pillVisible = Mathf.MoveTowards(_pillVisible, show ? 1f : 0f, dt * 5f);
-            _pillPunch = Mathf.MoveTowards(_pillPunch, 0f, dt * 3f);
-
-            bool active = _pillVisible > 0f;
-            if (_pill.gameObject.activeSelf != active)
-                _pill.gameObject.SetActive(active);
+            bool active = _tileVisible > 0f;
+            if (_tile.gameObject.activeSelf != active)
+                _tile.gameObject.SetActive(active);
             if (!active)
                 return;
 
-            _pillGroup.alpha = _pillVisible;
-            _pill.localScale = Vector3.one * (Mathf.Lerp(0.6f, 1f, EaseOut(_pillVisible)) * (1f + 0.25f * _pillPunch * _pillPunch));
-            _pill.anchoredPosition = BudgetPosition() + new Vector2(0f, -pillOffset);
+            // Kombo buyudukce daha hizli yanip soner
+            _tilePhase += dt * (1.2f + 0.18f * Mathf.Min(streak, 10));
+            int n = TileColors.Length;
+            int idx = Mathf.FloorToInt(_tilePhase) % n;
+            float f = _tilePhase - Mathf.Floor(_tilePhase);
+            f = f * f * (3f - 2f * f);
+            Color c = Color.Lerp(TileColors[idx], TileColors[(idx + 1) % n], f);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(_tilePhase * Mathf.PI * 2f);
+
+            _tileFill.color = c;
+            _tileBorder.color = new Color(c.r * 0.6f, c.g * 0.6f, c.b * 0.6f, 1f);
+            // Puan okunsun: kare soluk kalir
+            _tileGroup.alpha = Mathf.Lerp(0.13f, 0.3f, pulse) * _tileVisible;
+            _tile.localScale = Vector3.one * (Mathf.Lerp(0.9f, 1.04f, EaseOut(_tileVisible)) * Mathf.Lerp(0.96f, 1.06f, pulse));
+            _tile.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_tilePhase * Mathf.PI) * 4f);
+            _tile.anchoredPosition = _scoreRect.anchoredPosition;
         }
 
         // ------------------------------------------------------------------
@@ -239,31 +266,56 @@ namespace FlowBlast.Game
             if (_session == null || !_session.IsV2 || _root == null || _session.TutorialActive)
                 return;
 
-            Vector2 center = new Vector2(0f, (burstY - 0.5f) * _root.rect.height);
+            // Yazilar tahtanin tam ortasinda cikar.
+            Vector2 center = _hud != null && _hud.BoardCenterCanvas != Vector2.zero
+                ? _hud.BoardCenterCanvas
+                : new Vector2(0f, (burstY - 0.5f) * _root.rect.height);
             int lines = result.ClearedRows.Count + result.ClearedColumns.Count;
             int streak = result.ComboStreak;
+
+            // Kombo her arttiginda ortada "COMBO xN" yazisi; tebrik yazilari onunla karismaz.
+            bool comboUp = result.ComboIncreased && streak >= showFromStreak;
+            float secondDelay = 0f;
+            if (comboUp)
+            {
+                Color comboColor = TierColor(streak);
+                string comboSub = "x" + _session.ComboMultiplier.ToString("0.#", CultureInfo.InvariantCulture) + " " + Loc.Get("game.points");
+                SpawnBurst(Loc.Get("game.combo") + " x" + streak + "!", comboSub, center, 150, comboColor, 0f);
+                SpawnSparks(center, comboColor, 14);
+                _lastHeadline = Time.unscaledTime;
+                _lastHeadlinePriority = 3;
+                secondDelay = burstDuration * 0.95f;
+            }
 
             int priority = 0;
             string main = null, sub = null;
             Color color = Tiers[0];
             int size = 140;
 
-            if (result.IsPerfect)
+            // Tahtada hata yapip (tas birakip) ardindan her sey temizlenince: ALL CLEAR
+            bool recovery = result.RoundComplete
+                            && ComboTracker.OldRocksCleared(result) > 0
+                            && _session.State.Board.Count(CellType.Rock) == 0;
+            Color? subColor = null;
+
+            if (result.ComboBonusBudget > 0)
             {
+                // +1 hak: buyuk kutlama (balonlar CelebrationFx'te) + tebrik yazisi (kombo yazisindan sonra)
                 priority = 3;
-                main = Loc.Get("bonus.allClear");
-                color = Color.Lerp(Tiers[0], Color.white, 0.15f);
-                size = 160;
-            }
-            else if (result.ComboBonusBudget > 0)
-            {
-                priority = 2;
-                main = Loc.Get("game.combo") + " x" + streak + "!";
-                sub = "x" + _session.ComboMultiplier.ToString("0.#", CultureInfo.InvariantCulture) + " " + Loc.Get("game.points");
+                main = Loc.GetRandom("celebrate.bonus");
+                sub = string.Format(Loc.Get("bonus.moves"), result.ComboBonusBudget);
                 color = TierColor(streak);
+                subColor = bonusColor;
                 size = 150;
             }
-            else if (lines >= 2)
+            else if (!comboUp && recovery)
+            {
+                priority = 2;
+                main = Loc.Get("bonus.allClear");
+                color = Color.Lerp(Tiers[0], Color.white, 0.15f);
+                size = 150;
+            }
+            else if (!comboUp && lines >= 2)
             {
                 priority = 1;
                 main = Loc.Get(lines >= 4 ? "celebrate.lines4" : lines == 3 ? "celebrate.lines3" : "celebrate.lines2");
@@ -271,35 +323,33 @@ namespace FlowBlast.Game
                 size = lines >= 3 ? 140 : 124;
             }
 
-            bool recent = Time.unscaledTime - _lastHeadline < HeadlineGap;
+            bool recent = !comboUp && Time.unscaledTime - _lastHeadline < HeadlineGap;
             if (priority > 0 && (!recent || priority > _lastHeadlinePriority))
             {
-                SpawnBurst(main, sub, center, size, color, 0f);
-                SpawnSparks(center, color, priority >= 2 ? 18 : 10);
-                _lastHeadline = Time.unscaledTime;
+                SpawnBurst(main, sub, center, size, color, secondDelay, !comboUp, subColor);
+                if (!comboUp)
+                    SpawnSparks(center, color, priority >= 2 ? 18 : 10);
+                _lastHeadline = Time.unscaledTime + secondDelay;
                 _lastHeadlinePriority = priority;
 
+                // Titresim: sadece buyuk kutlamada tek hafif vurus (diger anlar FeedbackDirector'da zaten titretir)
                 if (priority == 3)
                 {
-                    _shake = 0.8f;
-                    Haptics.Play(HapticType.Heavy);
-                }
-                else
-                {
-                    Haptics.Play(priority == 2 ? HapticType.Heavy : HapticType.Medium);
+                    _shake = 0.35f;
+                    Haptics.Play(HapticType.Medium);
                 }
             }
 
             int bonus = result.BonusBudget;
             for (int i = 0; i < bonus; i++)
-                SpawnChip(center + new Vector2(0f, -150f), 0.35f + i * 0.15f);
+                SpawnChip(center + new Vector2(0f, -150f), 0.35f + secondDelay + i * 0.15f);
         }
 
         // ------------------------------------------------------------------
         // Patlama yazilari
         // ------------------------------------------------------------------
 
-        private void SpawnBurst(string main, string sub, Vector2 position, int size, Color color, float delay, bool replaceOthers = true)
+        private void SpawnBurst(string main, string sub, Vector2 position, int size, Color color, float delay, bool replaceOthers = true, Color? subColor = null)
         {
             Burst b = null;
             foreach (Burst candidate in _bursts)
@@ -322,16 +372,16 @@ namespace FlowBlast.Game
                 mainText.rectTransform.anchorMin = mainText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
                 mainText.rectTransform.sizeDelta = new Vector2(1000f, 220f);
                 mainText.rectTransform.anchoredPosition = new Vector2(0f, 30f);
-                AddOutline(mainText, 8f);
-                AddShadowTo(mainText, 10f);
+                Outline[] mainOutlines = AddOutline(mainText, 4f, color);
+                AddShadowTo(mainText, 6f);
 
                 Text subText = NewText("Sub", rect, 54, Color.white);
                 subText.rectTransform.anchorMin = subText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
                 subText.rectTransform.sizeDelta = new Vector2(1000f, 90f);
                 subText.rectTransform.anchoredPosition = new Vector2(0f, -95f);
-                AddOutline(subText, 4f);
+                Outline[] subOutlines = AddOutline(subText, 2f, Color.white);
 
-                b = new Burst { Rect = rect, Main = mainText, Sub = subText, Group = group };
+                b = new Burst { Rect = rect, Main = mainText, Sub = subText, MainOutlines = mainOutlines, SubOutlines = subOutlines, Group = group };
                 _bursts.Add(b);
             }
 
@@ -345,6 +395,9 @@ namespace FlowBlast.Game
             b.Main.text = main;
             b.Main.fontSize = size;
             b.Main.color = color;
+            SetOutlineColor(b.MainOutlines, color);
+            b.Sub.color = subColor ?? Color.white;
+            SetOutlineColor(b.SubOutlines, b.Sub.color);
             b.Sub.text = sub;
             b.Sub.gameObject.SetActive(!string.IsNullOrEmpty(sub));
             b.Start = position;
@@ -501,14 +554,25 @@ namespace FlowBlast.Game
             return 1f + c3 * p * p * p + c1 * p * p;
         }
 
-        private void AddOutline(Text text, float distance)
+        /// <summary>Yazinin kenar cizgisi: yazi rengi ne ise onun koyusu.</summary>
+        private Outline[] AddOutline(Text text, float distance, Color textColor)
         {
             var outline = text.gameObject.AddComponent<Outline>();
-            outline.effectColor = outlineColor;
             outline.effectDistance = new Vector2(distance, -distance);
             var outline2 = text.gameObject.AddComponent<Outline>();
-            outline2.effectColor = outlineColor;
             outline2.effectDistance = new Vector2(-distance, distance);
+            var pair = new[] { outline, outline2 };
+            SetOutlineColor(pair, textColor);
+            return pair;
+        }
+
+        private static void SetOutlineColor(Outline[] outlines, Color textColor)
+        {
+            if (outlines == null)
+                return;
+            var dark = new Color(textColor.r * 0.4f, textColor.g * 0.4f, textColor.b * 0.4f, 1f);
+            foreach (Outline o in outlines)
+                o.effectColor = dark;
         }
 
         private static void AddShadowTo(Text text, float distance)
@@ -582,7 +646,7 @@ namespace FlowBlast.Game
                 rect.sizeDelta = new Vector2(150f, 100f);
                 Text text = NewText("Label", rect, 64, Color.white);
                 Stretch(text.rectTransform);
-                AddOutline(text, 3f);
+                AddOutline(text, 2f, Color.white);
                 c = new Chip { Rect = rect, Text = text };
                 _chips.Add(c);
             }
@@ -634,7 +698,6 @@ namespace FlowBlast.Game
                     c.Active = false;
                     c.Rect.gameObject.SetActive(false);
                     _budgetPunch = 1f;
-                    Haptics.Play(HapticType.Light);
                 }
             }
         }

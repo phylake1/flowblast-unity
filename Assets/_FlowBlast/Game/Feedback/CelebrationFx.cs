@@ -148,12 +148,11 @@ namespace FlowBlast.Game
             if (!result.RoundComplete || result.GameOver)
                 return;
 
-            // V2: siradan tur sonu sessiz gecer (sadece tahta parlamasi, GameHud'da). Yalnizca nadir All Clear
-            // (eski taslar da temizlendi) kutlanir: tahtadan konfeti patlamasi + hafif sarsinti. Balon ve yazi yok;
-            // "ALL CLEAR!" yazisini tek kanal olan ComboHud gosterir.
+            // V2: siradan tur sonu sessiz gecer (sadece tahta parlamasi, GameHud'da). Buyuk kutlama (konfeti +
+            // yukselip patlayan balonlar + sarsinti) yalnizca +1 hak kazanilinca; yazilari ComboHud gosterir.
             if (_session.IsV2)
             {
-                if (!result.IsPerfect || _session.TutorialActive)
+                if (result.ComboBonusBudget <= 0 || _session.TutorialActive)
                     return;
                 if (_board != null)
                 {
@@ -161,7 +160,8 @@ namespace FlowBlast.Game
                     _paletteLight = p.light;
                     _paletteDark = p.dark;
                 }
-                Burst(BoardCenter(), Mathf.RoundToInt(allClearConfettiCount * 0.6f), null, false, confettiSpeed, 75f);
+                Burst(BoardCenter(), allClearConfettiCount, null, false, confettiSpeed, 75f);
+                SpawnBalloons();
                 if (_board != null && allClearShake > 0f)
                     _board.Shake(allClearShake * 0.6f);
                 return;
@@ -329,7 +329,6 @@ namespace FlowBlast.Game
             b.Rect.gameObject.SetActive(false);
             Burst(at, balloonPopPieces, b.Color, true, new Vector2(500f, 1100f), 180f);
             Burst(at, balloonPopPieces / 2, null, false, new Vector2(400f, 900f), 180f);
-            Haptics.Play(HapticType.Medium);
             if (_sfx != null)
                 _sfx.Pop(1, false);
         }

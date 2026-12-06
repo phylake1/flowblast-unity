@@ -43,6 +43,9 @@ namespace FlowBlast.Core
         /// <summary>V2: bu cizgiden sonraki kombo serisi (arka arkaya hat patlatan cizgi sayisi; 0 = seri kirildi).</summary>
         public int ComboStreak { get; internal set; }
 
+        /// <summary>Bu cizgiyle kombo arttı mi (temiz biten tur)?</summary>
+        public bool ComboIncreased { get; internal set; }
+
         /// <summary>V2: bu cizginin puanina uygulanan toplam carpan (seri x coklu patlama).</summary>
         public double ScoreMultiplier { get; internal set; } = 1.0;
 

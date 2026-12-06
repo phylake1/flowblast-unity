@@ -61,7 +61,13 @@ namespace FlowBlast.Core
         public int ComboStreak => _combo?.Streak ?? 0;
 
         /// <summary>V2: su anki seri carpani (x1, x1.5, x2...). V1'de 1.</summary>
-        public double ComboMultiplier => _combo != null ? _combo.StreakMultiplier(_combo.Streak) : 1.0;
+        public double ComboMultiplier => _combo != null ? _combo.ActiveMultiplier : 1.0;
+
+        /// <summary>Kombo var mi (en az 1 temiz tur).</summary>
+        public bool ComboActive => IsV2 && _combo != null && _combo.IsActive;
+
+        /// <summary>Kombo sayisi (art arda temiz biten tur).</summary>
+        public int ComboClears => _combo?.ClearCount ?? 0;
 
         /// <summary>V2: siradaki bonus hak esigi; esik kalmadiysa veya V1'de -1.</summary>
         public int NextComboThreshold => IsV2 && _combo != null ? _combo.NextThreshold : -1;
@@ -248,9 +254,13 @@ namespace FlowBlast.Core
                 return null;
             }
 
+            int budgetBefore = State.Budget;
             ReleaseResult result = ReleaseResolver.Resolve(State, path);
             if (IsV2)
+            {
+                ReleaseResolver.ApplyBudgetCap(State, budgetBefore, result.Path.Count);
                 _combo.Apply(State, result);
+            }
 
             bool tutorialFinished = false;
             if (TutorialActive)

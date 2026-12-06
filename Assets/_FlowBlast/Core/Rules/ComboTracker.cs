@@ -4,15 +4,11 @@ namespace FlowBlast.Core
 {
     /// <summary>
     /// V2 kombo ve bonus kurallari (algoritma-v2, kural 2, 8 ve 9):
-    ///  - Kombo serisi: arka arkaya "temiz" cizgiler. Temiz cizgi en az bir hat patlatir ve arkasinda tas birakmaz
-    ///    (cizginin tum hucreleri patlar). Tas birakan ya da hic patlatmayan cizgi seriyi sifirlar.
-    ///    Bu oyunda turlar cizgilerle temizlenmek uzere kuruldugu icin "patlatti mi" degil "temiz mi" beceri olcusudur.
-    ///  - Seri carpani: x1, x1.5, x2... (ComboStreakStep adimlarla, ComboMaxMultiplier'da durur).
+    ///  - Kombo: art arda TEMIZ biten tur sayisi. Tahta temizlenince (ALL CLEAR) ve tur boyunca hic tas birakilmadiysa
+    ///    kombo +1; tas birakan bir tur komboyu sifirlar. Her ComboClearsToStart kombo'da bir +1 hak.
+    ///  - Kombo carpani: x1, x1.5, x2... (ComboStreakStep adimlarla, ComboMaxMultiplier'da durur).
     ///  - Coklu patlama ayrica carpar: 2 hat x2, 3 hat x3...
-    ///  - Artan esikli kombo odulu: seri 5'e, sonra 10'a, sonra 20'ye... ulasinca +1 hak.
-    ///  - Bloklar bitti, taslar duruyor: tur bonusu puani (orta kutlama).
-    ///  - Tahta taslar dahil tamamen bos VE bu cizgi onceden kalan en az PerfectMinRocks tasi da temizledi:
-    ///    buyuk bonus puani + 1 hak ("ALL CLEAR!"). Siradan tur sonu (tas yokken) All Clear sayilmaz; nadir bir kurtaris anidir.
+    ///  - Tahta her temizlendiginde tur bonusu puani (ALL CLEAR).
     /// ReleaseResolver'in V1 puanini geri alip V2 puanini yazar; bonus hak, oyun bitti kararindan once eklenir.
     /// </summary>
     public sealed class ComboTracker
@@ -22,8 +18,17 @@ namespace FlowBlast.Core
         /// <summary>Su anki seri: arka arkaya hat patlatan cizgi sayisi.</summary>
         public int Streak { get; private set; }
 
-        /// <summary>Bu seride kac kombo esigi gecildi (ComboBonusThresholds icindeki siradaki esigin indeksi).</summary>
+        /// <summary>Bu turda tas birakan bir cizgi cizildi mi (1) yoksa tur simdiye kadar temiz mi (0)? (Kayit alani eski adiyla.)</summary>
         public int BonusStep { get; private set; }
+
+        /// <summary>Kombo sayisi (art arda temiz biten tur).</summary>
+        public int ClearCount => Streak;
+
+        /// <summary>Kombo var mi (en az 1 temiz tur).</summary>
+        public bool IsActive => Streak >= 1;
+
+        /// <summary>Puana yansiyan kombo carpani.</summary>
+        public double ActiveMultiplier => StreakMultiplier(Streak);
 
         public ComboTracker(GameConfig config, int streak = 0, int bonusStep = 0)
         {
@@ -76,42 +81,42 @@ namespace FlowBlast.Core
             int lines = result.ClearedRows.Count + result.ClearedColumns.Count;
             int gained = 0;
             int comboBonus = 0;
-            double multiplier = 1.0;
+            bool comboIncreased = false;
 
-            bool clean = lines > 0 && result.NewRocks.Count == 0;
-            if (clean)
-            {
-                Streak++;
-                int next = NextThreshold;
-                if (next > 0 && Streak >= next)
-                {
-                    comboBonus = 1;
-                    BonusStep++;
-                }
-            }
-            else
-            {
-                Streak = 0;
-                BonusStep = 0;
-            }
+            // Tas birakan cizgi turu "kirli" yapar; kombo tur bittiginde karara baglanir.
+            if (result.NewRocks.Count > 0)
+                BonusStep = 1;
 
-            if (lines > 0)
-            {
-                multiplier = StreakMultiplier(Streak) * LinesMultiplier(lines);
-                gained = (int)Math.Floor(result.BlocksCleared * _config.PointsPerBlock * multiplier);
-            }
+            // Bu cizginin puani, cizgi baslarken gecerli kombo carpaniyla hesaplanir.
+            double multiplier = ActiveMultiplier * LinesMultiplier(lines);
 
             int roundBonus = 0;
             int perfectBonus = 0;
             bool perfect = false;
             if (result.RoundComplete)
             {
-                bool empty = state.Board.Count(CellType.Rock) == 0 && state.Board.Count(CellType.Block) == 0;
-                perfect = empty && OldRocksCleared(result) >= _config.PerfectMinRocks;
-                roundBonus = perfect ? _config.PerfectBonusScore : _config.ClearBonusScore;
-                if (perfect)
-                    perfectBonus = _config.PerfectBonusBudget;
+                // ALL CLEAR = tahta her temizlendiginde (turun tum bloklari patladi).
+                perfect = true;
+                roundBonus = _config.PerfectBonusScore;
+                perfectBonus = _config.PerfectBonusBudget;
+
+                if (BonusStep == 0)
+                {
+                    // Temiz bitti: kombo +1, her ComboClearsToStart kombo'da bir hak.
+                    Streak++;
+                    comboIncreased = true;
+                    if (Streak % Math.Max(1, _config.ComboClearsToStart) == 0)
+                        comboBonus = _config.ComboClearBonusBudget;
+                }
+                else
+                {
+                    Streak = 0;
+                }
+                BonusStep = 0;
             }
+
+            if (lines > 0)
+                gained = (int)Math.Floor(result.BlocksCleared * _config.PointsPerBlock * multiplier);
 
             int bonusBudget = comboBonus + perfectBonus;
             state.Score += gained + roundBonus;
@@ -121,6 +126,7 @@ namespace FlowBlast.Core
             result.RoundBonusScore = roundBonus;
             result.ScoreMultiplier = multiplier;
             result.ComboStreak = Streak;
+            result.ComboIncreased = comboIncreased;
             result.ComboBonusBudget = comboBonus;
             result.BonusBudget = bonusBudget;
             result.IsPerfect = perfect;
@@ -131,19 +137,8 @@ namespace FlowBlast.Core
         /// <summary>Bir turda kazanilabilecek en yuksek bonus hak (altin kural icin).</summary>
         public static int MaxBonusPerRound(GameConfig config, int maxStrokesPerRound)
         {
-            int perfect = config.PerfectBonusBudget;
-            int[] th = config.ComboBonusThresholds;
-            if (th == null || th.Length == 0)
-                return perfect;
-
-            // Esikler arasindaki en kucuk aralik: bir turun cizgileri en fazla bu kadar esik gecebilir.
-            int minGap = th[0];
-            for (int i = 1; i < th.Length; i++)
-                minGap = Math.Min(minGap, th[i] - th[i - 1]);
-            minGap = Math.Max(1, minGap);
-
-            int combo = (maxStrokesPerRound + minGap - 1) / minGap;
-            return perfect + combo;
+            // Bir tur en fazla bir ALL CLEAR verir: ALL CLEAR hakki + (sirasi gelmisse) kombo hakki.
+            return config.PerfectBonusBudget + config.ComboClearBonusBudget;
         }
     
 

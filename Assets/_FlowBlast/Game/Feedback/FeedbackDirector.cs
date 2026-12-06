@@ -113,12 +113,8 @@ namespace FlowBlast.Game
                 int lines = result.ClearedRows.Count + result.ClearedColumns.Count;
                 _sfx.Pop(lines, result.IsCombo);
 
-                Haptics.Play(HapticType.Heavy);
-                if (result.IsCombo)
-                {
-                    StartCoroutine(PlayHapticLater(HapticType.Heavy, comboSecondHitDelay));
-                    StartCoroutine(PlayHapticLater(HapticType.Heavy, comboSecondHitDelay * 2f));
-                }
+                // Tek vurus: patlama basina fazla titresim yorucuydu
+                Haptics.Play(HapticType.Medium);
             }
             else
             {
@@ -148,6 +144,13 @@ namespace FlowBlast.Game
                 return;
 
             _sfx.Chime();
+
+            // V2: her tur temizlenir; titresim sade. Guclu titresim yalnizca +1 hak kutlamasinda.
+            if (_session != null && _session.IsV2)
+            {
+                Haptics.Play(result.ComboBonusBudget > 0 ? HapticType.Success : HapticType.Light);
+                return;
+            }
 
             bool allClear = false;
             if (_session != null && _session.State != null)

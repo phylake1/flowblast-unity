@@ -146,6 +146,9 @@ namespace FlowBlast.Game
         private int _displayedCost = int.MinValue;
         private int _displayedGain = int.MinValue;
         private int _lastBudget = int.MinValue;
+        private int _lastScoreValue;
+        private float _scorePunch;
+        private float _scoreGrow;
         private float _budgetPunch;
         private Color _budgetFlash;
         private readonly List<FloatingText> _floating = new List<FloatingText>();
@@ -263,11 +266,15 @@ namespace FlowBlast.Game
             });
 
             // Anlik skor
-            _scoreText = NewText("Score", _safeArea, 190, scoreColor, TextAnchor.MiddleCenter);
+            _scoreText = NewText("Score", _safeArea, 215, scoreColor, TextAnchor.MiddleCenter);
             Place(_scoreText.rectTransform, new Vector2(0.5f, 1f - scoreY), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000f, 240f));
 
+            var scoreOutline = _scoreText.gameObject.AddComponent<Outline>();
+            scoreOutline.effectColor = new Color(0.07f, 0.04f, 0.2f, 0.9f);
+            scoreOutline.effectDistance = new Vector2(4f, -4f);
+
             // Hak ve rozetler
-            _budgetText = NewText("Budget", _safeArea, 150, textColor, TextAnchor.MiddleCenter);
+            _budgetText = NewText("Budget", _safeArea, 130, textColor, TextAnchor.MiddleCenter);
             _budgetRect = _budgetText.rectTransform;
             Place(_budgetRect, new Vector2(0.5f, 1f - budgetY), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 200f));
 
@@ -296,8 +303,8 @@ namespace FlowBlast.Game
             _celebrate = NewText("Celebrate", _canvasRect, celebrateSize, Color.white, TextAnchor.MiddleCenter);
             _celebrate.rectTransform.sizeDelta = new Vector2(1000f, 300f);
             var outline = _celebrate.gameObject.AddComponent<Outline>();
-            outline.effectDistance = new Vector2(7f, -7f);
-            AddShadow(_celebrate, 12f);
+            outline.effectDistance = new Vector2(4f, -4f);
+            AddShadow(_celebrate, 8f);
             _celebrate.gameObject.SetActive(false);
 
             // Parmagi takip eden balon (guvenli alan disinda, tum canvas'ta serbest)
@@ -558,12 +565,23 @@ namespace FlowBlast.Game
             if (Screen.safeArea != _appliedSafeArea)
                 ApplySafeArea();
 
+            LayoutTopStack();
+
             GameState st = _session.State;
 
             // Skor yuvarlanarak artar
             float speed = Mathf.Max(1f, Mathf.Abs(st.Score - _shownScore)) * 8f;
             _shownScore = st.Score < _shownScore ? st.Score : Mathf.MoveTowards(_shownScore, st.Score, speed * Time.deltaTime);
             SetNumber(_scoreText, ref _displayedScore, Mathf.RoundToInt(_shownScore));
+
+            // Skor arttikca buyur, sayarken biraz sisik kalir, sonra yerine oturur
+            if (st.Score > _lastScoreValue)
+                _scorePunch = Mathf.Clamp01(0.45f + (st.Score - _lastScoreValue) / 120f);
+            _lastScoreValue = st.Score;
+            _scorePunch = Mathf.MoveTowards(_scorePunch, 0f, Time.deltaTime * 2.8f);
+            float counting = Mathf.Abs(st.Score - _shownScore) > 0.5f ? 1f : 0f;
+            _scoreGrow = Mathf.MoveTowards(_scoreGrow, counting, Time.deltaTime * 6f);
+            _scoreText.rectTransform.localScale = Vector3.one * (1f + 0.1f * _scoreGrow + 0.22f * _scorePunch * _scorePunch);
             SetNumber(_bestText, ref _displayedBest, Mathf.Max(_session.Best, st.Score));
 
             // Hak degisince zipla ve renk ver
@@ -1055,6 +1073,37 @@ namespace FlowBlast.Game
         // ------------------------------------------------------------------
         // Yardimcilar
         // ------------------------------------------------------------------
+
+        // Tahtanin ustundeki dikey dizilim (canvas birimi): hak tahtanin hemen ustunde, puan (arkasinda kombo karesiyle) onun ustunde.
+        private const float StackBudgetGap = 124f;
+        private const float StackScoreGap = 205f;
+
+        /// <summary>Tahta merkezi (canvas koordinati).</summary>
+        public Vector2 BoardCenterCanvas => _board != null ? WorldToCanvas(_board.transform.position) : Vector2.zero;
+
+        /// <summary>Puan, hak ve rozetleri tahtanin ustune orantili dizer: birbirine binmez, puanin arkasindaki kombo karesine yer kalir.</summary>
+        private void LayoutTopStack()
+        {
+            if (_board == null || _canvasRect == null || _safeArea == null || _scoreText == null || _budgetText == null)
+                return;
+
+            Vector2 top = WorldToCanvas(_board.transform.position + _board.transform.up * _board.HalfExtent);
+            float budgetY = top.y + StackBudgetGap;
+            float scoreY = budgetY + StackScoreGap;
+
+            PlaceCanvas(_scoreText.rectTransform, new Vector2(top.x, scoreY));
+            PlaceCanvas(_budgetRect, new Vector2(top.x, budgetY));
+            PlaceCanvas(_costBadge.Rect, new Vector2(top.x - 185f, budgetY - 4f));
+            PlaceCanvas(_gainBadge.Rect, new Vector2(top.x + 185f, budgetY - 4f));
+        }
+
+        private void PlaceCanvas(RectTransform rect, Vector2 canvasPoint)
+        {
+            Vector3 world = _canvasRect.TransformPoint(new Vector3(canvasPoint.x, canvasPoint.y, 0f));
+            Vector3 local = _safeArea.InverseTransformPoint(world);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(local.x, local.y) - _safeArea.rect.center;
+        }
 
         private Vector2 WorldToCanvas(Vector3 world)
         {
